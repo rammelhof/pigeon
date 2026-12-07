@@ -1,5 +1,5 @@
 # pigeon — Nextcloud Talk bot -> pi agent webhook server
-FROM node:24-bookworm-slim
+FROM node:slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 # core runtime
