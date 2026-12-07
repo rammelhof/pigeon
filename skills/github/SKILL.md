@@ -1,8 +1,6 @@
 ---
 name: github
-description: "GitHub: issues, pull requests, branches, repos. Use whenever
-the user mentions an issue/PR number, wants a fix implemented, a review,
-or anything on a GitHub repository. Auth: GITHUB_TOKEN env (gh CLI)."
+description: "GitHub: issues, pull requests, branches, repos. Use whenever the user mentions an issue/PR number, wants a fix implemented, a review, or anything on a GitHub repository. Auth: GITHUB_TOKEN env (gh CLI)."
 ---
 
 # GitHub (via gh)

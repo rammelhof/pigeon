@@ -1,7 +1,6 @@
 ---
 name: nextcloud
-description: Nextcloud access (files, calendar, contacts). 
-Use whenever the user asks about files, documents, appointments or people; always for 'find/search the file X'.
+description: "Nextcloud access (files, calendar, contacts). Use whenever the user asks about files, documents, appointments or people; always for 'find/search the file X'."
 ---
 
 Nextcloud is reached through Pigeon's local proxy — the room's
