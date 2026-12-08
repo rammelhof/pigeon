@@ -194,12 +194,19 @@ def run_pi_once(task):
                             text=True, start_new_session=True)
     task["proc"] = proc
     task["started_at"] = time.time()
+    task["_last_active"] = time.time()
     streamed = task.setdefault("_thinking_streamed", set())
 
     def note_thinking(content):
         if content and content not in streamed:
             streamed.add(content)
             task["_thinking"].append(content)
+
+    def note_thinking_replacing(content):
+        """message_end repeats the streamed thinking authoritatively: use
+        its text as the collected thinking, dropping the partial blocks
+        gathered from the stream."""
+        task["_thinking"] = [content] if content else task["_thinking"]
 
     for line in proc.stdout:
         line = line.strip()
@@ -209,6 +216,11 @@ def run_pi_once(task):
             event = json.loads(line)
         except json.JSONDecodeError:
             continue
+        # pi produced output: reset the heartbeat timeout. Any streamed
+        # line (thinking deltas, message updates, answer text) counts as
+        # active work, so a run that is only emitting thinking is not
+        # killed by a PI_TIMEOUT that was measured from job start.
+        task["_last_active"] = time.time()
         etype = event.get("type")
         if etype == "message_update":
             ev = event.get("assistantMessageEvent") or {}
@@ -232,7 +244,9 @@ def run_pi_once(task):
                 for block in msg.get("content") or []:
                     if (isinstance(block, dict)
                             and block.get("type") == "thinking"):
-                        note_thinking(block.get("thinking"))
+                        # authoritative: replaces the blocks collected from
+                        # the stream, it does not add another copy of them
+                        note_thinking_replacing(block.get("thinking"))
     proc.wait()
     stderr = (proc.stderr.read() or "").strip()
     if proc.returncode != 0:

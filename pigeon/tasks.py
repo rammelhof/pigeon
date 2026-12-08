@@ -118,6 +118,7 @@ def run_job(key, bot, job):
         "mode": room_mode(job["cwd"]),
         "created_at": time.time(),
         "started_at": time.time(),
+        "_last_active": time.time(),
         "proc": None,
         "error": None,
         "_thinking": [],
@@ -320,6 +321,30 @@ def requeue_stale():
     return requeued
 
 
+def _last_active(task):
+    """Timestamp of pi's most recent output (streaming thinking deltas,
+    message updates, answer text). Fresh output during a run resets the
+    heartbeat timeout, so a run that is only emitting thinking is not
+    killed by a PI_TIMEOUT that was measured from job start."""
+    return task.get("_last_active") or task.get("started_at")
+
+
+def _timeout_action(task, now):
+    """Decide what the heartbeat should do for one running/retrying task.
+    Returns 'kill' if the process has been silent longer than PI_TIMEOUT,
+    'fail' if it has been stuck without a process even longer, else
+    'none'. Any streamed output (delta, update, answer) refreshes
+    _last_active, so only silence past the timeout kills the run."""
+    elapsed = now - _last_active(task)
+    proc = task.get("proc")
+    if proc is not None:
+        if elapsed > PI_TIMEOUT:
+            return "kill"
+    elif elapsed > PI_TIMEOUT + 30:
+        return "fail"
+    return "none"
+
+
 def heartbeat_loop():
     """Check all started tasks:
     * running task + live process past PI_TIMEOUT  -> kill process; the
@@ -340,10 +365,10 @@ def heartbeat_loop():
                 # current pi process in either)
                 if task["status"] not in ("running", "retrying"):
                     continue
-                elapsed = now - task["started_at"]
-                proc = task["proc"]
-                if proc is not None:
-                    if elapsed > PI_TIMEOUT:
+                action = _timeout_action(task, now)
+                if action == "kill":
+                    proc = task["proc"]
+                    if proc is not None:
                         log.warning(
                             "task %s exceeded PI_TIMEOUT (%.0fs), killing",
                             task["id"], PI_TIMEOUT)
@@ -351,9 +376,7 @@ def heartbeat_loop():
                             proc.kill()
                         except Exception:
                             pass
-                elif elapsed > PI_TIMEOUT + 30:
-                    log.error("task %s stuck without pi process, marking failed",
-                              task["id"])
+                elif action == "fail":
                     task["status"] = "failed"
                     task["error"] = task["error"] or "stuck after pi run"
         _heartbeat["last_run"] = now
