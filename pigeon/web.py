@@ -22,6 +22,7 @@ from .nextcloud import (apply_file_param, dav_file_url, payload_file_param,
                         post_message, save_download)
 from .pi import pi_config_status
 from .room import (BOT_NAME_RE, HELP_TEXT, clean_session_and_workspace,
+                   reset_session,
                    resolve_room_folder, handle_bot_added, handle_bot_removed,
                    handle_github_command, handle_mention_command,
                    handle_memory_command,
@@ -188,13 +189,21 @@ def webhook(bot):
         post_message(room, reply)
         return jsonify({"handled": "!github"}), 200
 
-    # room command: !clean (+ !c) -> drop the pi sessions AND wipe the
-    # workspace, so the next message starts a fresh pi session with no
-    # files behind
+    # room command: !clean (!c) -> reset only the pi session (drop the
+    # sessions + stored last-thinking; the workspace is kept), so the
+    # next message starts a fresh pi session
     if message in ("!clean", "!c"):
-        reply = clean_session_and_workspace(cwd)
+        reply = reset_session(cwd)
         post_message(room, reply)
         return jsonify({"handled": "!clean"}), 200
+
+    # room command: !reset (!r) -> drop the pi sessions AND wipe the
+    # workspace, so the next message starts a fresh pi session with no
+    # files behind
+    if message in ("!reset", "!r"):
+        reply = clean_session_and_workspace(cwd)
+        post_message(room, reply)
+        return jsonify({"handled": "!reset"}), 200
 
     # room command: !thinking (+ !t) -> post pi's last saved thinking
     reply = handle_thinking_command(message, cwd)
@@ -338,6 +347,9 @@ def handle_voice_message(bot, folder, room, f, cwd, sender):
         return jsonify({"error": "download failed"}), 502
 
     try:
+        # some STT endpoints (e.g. ollama's) only accept wav — convert
+        # mp3 voice messages before transcribing
+        wav_path = stt.ensure_wav(wav_path)
         text = stt.transcribe(cfg, wav_path)
     except Exception as e:
         log.warning("voice transcription failed (%s): %s", name, e)

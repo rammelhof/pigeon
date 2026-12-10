@@ -461,9 +461,18 @@ def run():
           s == 200 and body.get("handled") == "!clean"
           and "pi session cleared" in p[-1]
           and os.path.isfile(mem) and "country" not in p[-1]
-          and not os.path.exists(os.path.join(ws, "workspace",
-                                              "leftover.txt")),
+          and os.path.exists(os.path.join(ws, "workspace",
+                                          "leftover.txt")),
           str((body, p[-1]))[:300])
+    # !reset does the full reset: wipes the workspace too
+    s, body = signed_webhook("bot1", new_payload("!reset",
+                                                 room_token="mdm00001",
+                                                 room_name="Mode Room"))
+    check("!reset: handled, not queued",
+          s == 200 and body.get("handled") == "!reset", str(body))
+    check("!reset wiped the workspace dir",
+          not os.path.exists(os.path.join(ws, "workspace", "leftover.txt")),
+          str(os.path.exists(os.path.join(ws, "workspace", "leftover.txt"))))
 
     s, body = signed_webhook("bot1", new_payload("!memory",
                                                  room_token="mdm00001",

@@ -68,10 +68,14 @@ def run():
           s == 200 and body.get("handled") == "!clean", str(body))
     check("!clean deleted the old pi session file",
           not os.path.exists(old_session) and os.path.isdir(sdir))
-    check("!clean wiped the workspace dir", not os.path.exists(clean_ws))
+    check("!clean keeps the workspace (session-only reset)",
+          os.path.exists(clean_ws)
+          and os.path.exists(os.path.join(clean_ws, "leftover.txt")),
+          str(os.path.exists(clean_ws)))
     posted = [m for r, m in nc_stub.H.received if r == "cleanrm0001"]
-    check("!clean reply posted",
-          any("cleared" in m and "wiped the workspace" in m for m in posted),
+    check("!clean reply posted (no workspace wipe)",
+          any("cleared" in m and "wiped the workspace" not in m
+              for m in posted),
           str(posted)[:200])
     s, body = signed_webhook("bot1", new_payload("!clean",
                                                  room_token="cleanrm0001",
@@ -86,6 +90,24 @@ def run():
                                                  room_name="Clean Room"))
     check("!c alias: handled like !clean",
           body.get("handled") == "!clean", str(body))
+    s, body = signed_webhook("bot1", new_payload("!r",
+                                                 room_token="cleanrm0001",
+                                                 room_name="Clean Room"))
+    check("!r alias: handled like !reset",
+          body.get("handled") == "!reset", str(body))
+    # !reset does the full reset: wipes the workspace too
+    s, body = signed_webhook("bot1", new_payload("!reset",
+                                                 room_token="cleanrm0001",
+                                                 room_name="Clean Room"))
+    check("!reset: handled, not queued",
+          s == 200 and body.get("handled") == "!reset", str(body))
+    check("!reset wiped the workspace dir",
+          not os.path.exists(clean_ws))
+    posted = [m for r, m in nc_stub.H.received if r == "cleanrm0001"]
+    check("!reset reply posted (with workspace wipe)",
+          any("cleared" in m and "wiped the workspace" in m
+              for m in posted),
+          str(posted)[:200])
 
     # 4b3. bot join/leave webhooks: one-time greeting + total clean on leave
     greet_room_dir = os.path.join(BOTS_TEST, "bot1", "rooms", "greet-room")

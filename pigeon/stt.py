@@ -22,6 +22,8 @@ The endpoint is the base URL — pigeon appends ``/v1/audio/transcriptions``.
 
 import json
 import os
+import shutil
+import subprocess
 
 import requests
 
@@ -82,6 +84,26 @@ def is_voice_file(f):
     mime = str(f.get("mimetype") or "").lower()
     return (name.endswith((".wav", ".mp3"))
             or mime in ("audio/wav", "audio/x-wav", "audio/mpeg"))
+
+
+def ensure_wav(path):
+    """Return a path to a wav file. If ``path`` is already .wav, return
+    it unchanged. Otherwise convert the file (mp3) to wav via ffmpeg
+    and return the new .wav path (the original is left in place)."""
+    if path.lower().endswith(".wav"):
+        return path
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        raise RuntimeError(
+            "ffmpeg not found — cannot convert %s to wav"
+            % os.path.basename(path))
+    out = os.path.splitext(path)[0] + ".wav"
+    try:
+        subprocess.run([ffmpeg, "-i", path, out],
+                       check=True, capture_output=True, timeout=300)
+    except Exception as e:
+        raise RuntimeError("ffmpeg failed: %s" % e)
+    return out
 
 
 def transcribe(cfg, wav_path):

@@ -172,8 +172,9 @@ def run_job(key, bot, job):
             # the thinking for !thinking, then post the answer
             for i in inds:
                 i.stop()
-            if thinking:
-                save_thinking(job["cwd"], thinking)
+            # always (re)save the thinking: only the latest pi
+            # session's thinking should be returned by !thinking
+            save_thinking(job["cwd"], thinking)
             post_message(job["room"], answer)
             task["status"] = "done"
             break

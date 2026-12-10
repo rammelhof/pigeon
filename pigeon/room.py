@@ -207,20 +207,47 @@ def handle_github_command(message, cwd, room):
     return None
 
 
-# ------------------------------------------------------------ !clean cmd --
-# Stored per room; the command never reaches pi. !clean drops the pi
+# ------------------------------------------------------------ clean/reset cmds --
+# Stored per room; the commands never reach pi. !reset drops the pi
 # session AND wipes the room's workspace completely (fresh pi session
-# with no files left behind).
+# with no files left behind). !clean only resets the pi session
+# (drops the sessions + the stored last-thinking; the workspace is
+# kept).
+
+def _remove_pi_sessions_and_thinking(cwd):
+    """Drop the pi session files and the stored last-thinking (only the
+    latest pi session's thinking should be returned). Keeps the
+    workspace. Returns the number of session files removed."""
+    from .pi import wipe_sessions  # local import: pi depends on room
+    ws = os.path.join(cwd, "workspace")
+    removed = wipe_sessions(ws)
+    if os.path.isfile(os.path.join(cwd, THINKING_FILE)):
+        os.remove(os.path.join(cwd, THINKING_FILE))  # "reset the session"
+    return removed
+
+
+def reset_session(cwd):
+    """Reset only the session: drop the pi sessions and the stored
+    last-thinking; keep everything in the workspace.
+    Returns the reply to post in the room."""
+    removed = _remove_pi_sessions_and_thinking(cwd)
+    if removed:
+        return (f"pi session cleared: removed {removed} pi session "
+                f"file(s). The next message starts a fresh pi "
+                "session.")
+    return ("no pi session in this room and the workspace is empty \u2014 "
+            "nothing to clear.")
+
 
 def clean_session_and_workspace(cwd):
-    """Drop this room's pi sessions and wipe the non-empty workspace dir.
-    Returns the reply to post in the room. memory.md (long-term room
-    memory, see the memory skill) survives the wipe."""
-    from .pi import wipe_sessions  # local import: pi depends on room
+    """Drop this room's pi sessions, the stored last-thinking, and wipe
+    the non-empty workspace dir (fresh pi session with no files left
+    behind). Returns the reply to post in the room. memory.md (long-term
+    room memory, see the memory skill) survives the wipe."""
+    removed = _remove_pi_sessions_and_thinking(cwd)
     ws = os.path.join(cwd, "workspace")
     had_ws = os.path.isdir(ws) and \
         any(n != MEMORY_FILE for n in os.listdir(ws))
-    removed = wipe_sessions(ws)
     if os.path.isdir(ws):
         for name in os.listdir(ws):
             if name == MEMORY_FILE:      # long-term memory survives
@@ -230,10 +257,7 @@ def clean_session_and_workspace(cwd):
                 else os.remove(p)
     if os.path.isdir(ws) and not os.listdir(ws):
         os.rmdir(ws)                # no memory.md -> fully gone again
-    if os.path.isfile(os.path.join(cwd, THINKING_FILE)):
-        os.remove(os.path.join(cwd, THINKING_FILE))  # "reset my memory"
-    cleared = bool(removed) or had_ws
-    if cleared:
+    if removed or had_ws:
         extra = ", wiped the workspace" if had_ws else ""
         return (f"pi session cleared: removed {removed} pi session "
                 f"file(s){extra}. The next message starts a fresh pi "
@@ -547,14 +571,17 @@ GREETING_FMT = (
     "Hi {room}, I'm {bot} \u2014 I run the pi coding agent in this room. "
     "Send !pw <nextcloud-user> <app-password> to enable Nextcloud file "
     "access. Mention me as @{bot} or @bot to get my attention, use "
-    "!thinking (or !t) to see my last reasoning, !clean (or !c) to "
-    "reset my memory, and !help (or !h) for all commands."
+    "!thinking (or !t) to see my last reasoning, "
+    "!reset (or !r) to reset the session and workspace, "
+    "!clean (or !c) to reset just the session, and !help (or !h) "
+    "for all commands."
 )
 
 HELP_TEXT = (
     "commands for this room:\n"
     "  !thinking (or !t) \u2014 post my last reasoning\n"
-    "  !clean (or !c) \u2014 reset my memory and workspace\n"
+    "  !reset (or !r) \u2014 reset the session and workspace\n"
+    "  !clean (or !c) \u2014 reset just the session\n"
     "  !stop (or !s) \u2014 abort the running pi run\n"
     "  !schedule (or !sch) list \u2014 show the scheduled tasks\n"
     "  !schedule run <id> \u2014 run it once now (testing; the\n"
