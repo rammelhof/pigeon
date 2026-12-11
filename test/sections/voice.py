@@ -62,17 +62,19 @@ def run():
     check("wav transcribed: queued for pi",
           s == 202 and body.get("transcribed") is True, str(body))
     vfiles = os.path.join(voic_cwd, "workspace", "chat", "files")
-    vsaved = [f for f in (os.listdir(vfiles) if os.path.isdir(vfiles) else [])
-              if f.endswith(".wav")]
-    check("wav downloaded into chat/files/", len(vsaved) == 1, str(vsaved))
-    if vsaved:
-        check("wav bytes match the share",
-              open(os.path.join(vfiles, vsaved[0]), "rb").read() == wav_bytes)
+    # the raw audio is removed after transcription (cleanup) — only the
+    # transcription call proves it was downloaded
     check("transcription POSTed with api key, model + file",
           len(nc_stub.H.stt_calls) == 1
           and nc_stub.H.stt_calls[0] == ("Bearer TEST-KEY", "STT",
-                                         vsaved[0] if vsaved else None),
+                                         nc_stub.H.stt_calls[0][2])
+          and nc_stub.H.stt_calls[0][2].endswith(".wav"),
           str(nc_stub.H.stt_calls))
+    check("audio cleaned up from chat/files/ after transcription",
+          not [f for f in (os.listdir(vfiles)
+                           if os.path.isdir(vfiles) else [])
+               if f.endswith((".wav", ".mp3"))],
+          str(os.listdir(vfiles) if os.path.isdir(vfiles) else []))
     voic_posts = [m for r, m in nc_stub.H.received if r == "voicerm001"]
     check("transcribed text posted back with an ear emoji",
           any(m.startswith("👂 ") and nc_stub.H.stt_text in m

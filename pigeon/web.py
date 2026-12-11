@@ -335,12 +335,11 @@ def handle_voice_message(bot, folder, room, f, cwd, sender):
         post_message(room, reply)
         return jsonify({"handled": "stt-no-credentials"}), 200
 
+    files_dir = os.path.join(cwd, "workspace", "chat", "files")
     try:
         dl = dav_file_url(creds, int(f.get("id")))
-        saved, _size = save_download(
-            dl, name, os.path.join(cwd, "workspace", "chat", "files"),
-            auth=creds)
-        wav_path = os.path.join(cwd, "workspace", "chat", "files", saved)
+        saved, _size = save_download(dl, name, files_dir, auth=creds)
+        audio_path = os.path.join(files_dir, saved)
     except Exception as e:
         log.warning("voice download failed (%s): %s", name, e)
         post_message(room, f"⚠ Downloading the voice message failed: {e}")
@@ -349,12 +348,22 @@ def handle_voice_message(bot, folder, room, f, cwd, sender):
     try:
         # some STT endpoints (e.g. ollama's) only accept wav — convert
         # mp3 voice messages before transcribing
-        wav_path = stt.ensure_wav(wav_path)
+        wav_path = stt.ensure_wav(audio_path)
         text = stt.transcribe(cfg, wav_path)
     except Exception as e:
         log.warning("voice transcription failed (%s): %s", name, e)
         post_message(room, f"⚠ Transcription failed: {e}")
         return jsonify({"error": "transcription failed"}), 502
+
+    # cleanup: the raw audio (and any converted wav) is only needed for
+    # the transcription — remove it from chat/files/ afterwards so pi's
+    # workspace stays clean and the room does not accumulate voice files
+    for p in (audio_path, wav_path):
+        if p and os.path.isfile(p):
+            try:
+                os.remove(p)
+            except OSError as e:
+                log.warning("could not remove %s: %s", p, e)
 
     post_message(room, "\U0001f442 " + text)
 
