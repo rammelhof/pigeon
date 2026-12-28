@@ -15,7 +15,10 @@ state in per-room folders under `$BOTS_DIR`. See `README.md` for user docs.
 | `pigeon/config.py` | All config from env + `VERSION` / `COMMIT` |
 | `pigeon/security.py` | HMAC signature verification, room tokens |
 | `pigeon/room.py` | Per-room state (`.room.json`, session/workspace, lifecycle) |
-| `pigeon/nextcloud.py` | Talk bot API + WebDAV client (messages, files) |
+| `pigeon/talk.py` | Talk bot API posting (signed messages) |
+| `pigeon/dav.py` | WebDAV files: response logging, paths, file attachment download |
+| `pigeon/caldav.py` | CalDAV client (events, ICS) + shared text escape helpers |
+| `pigeon/carddav.py` | CardDAV client (contacts, vCard) |
 | `pigeon/pi.py` | pi subprocess management, bwrap sandbox, session wipe |
 | `pigeon/tasks.py` | Task queue, retry, `stop_running`, stats |
 | `pigeon/indicator.py` | Silent progress-ack post when pi starts (one per run) |

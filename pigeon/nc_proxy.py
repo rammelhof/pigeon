@@ -32,13 +32,13 @@ import requests
 from flask import Blueprint, Response, jsonify, request
 
 from .config import BOTS_DIR, MAX_FILE_SIZE_MB, NEXTCLOUD_URL, log
-from .nextcloud import (ContactNotFound, EventNotFound, UnknownBook,
-                        UnknownCalendar, _dbg, caldav_base,
-                        caldav_calendars, caldav_create, caldav_events,
-                        caldav_get_event, caldav_resolve, caldav_update,
-                        carddav_books, carddav_create, carddav_delete,
-                        carddav_get, carddav_list, carddav_update, dav_path,
-                        dav_prop)
+from .caldav import (EventNotFound, UnknownCalendar, caldav_base,
+                      caldav_calendars, caldav_create, caldav_events,
+                      caldav_get_event, caldav_resolve, caldav_update)
+from .carddav import (ContactNotFound, UnknownBook, carddav_books,
+                      carddav_create, carddav_delete, carddav_get,
+                      carddav_list, carddav_update)
+from .dav import dav_path, dav_prop, dbg
 from .room import ROOM_DIR_RE, room_creds
 from .security import nc_verify
 
@@ -97,7 +97,7 @@ def _propfind(rel, creds):
                          auth=creds, data=body.encode(),
                          headers={"Depth": "1",
                                   "Content-Type": "text/xml"}, timeout=30)
-    _dbg(r, f"PROPFIND /{rel.strip('/')}/")
+    dbg(r, f"PROPFIND /{rel.strip('/')}/")
     here = dav_path(rel).rstrip("/")  # the directory itself, excluded
     entries = []
     for m in re.finditer(

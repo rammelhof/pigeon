@@ -15,7 +15,7 @@ affected.
 import threading
 
 from .config import log
-from .nextcloud import post_message
+from .talk import post_message
 
 # robot + ear: "the bot heard it and is working on it"
 ACK = "\U0001f916 \U0001f442"

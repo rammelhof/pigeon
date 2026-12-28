@@ -354,7 +354,10 @@ pigeon/
                   !pw, !clean, !thinking (last-thinking.md), join/leave,
                   !github
   modes/          persona prompts (replace pi's system prompt) + start-prompt instructions (!mode)
-  nextcloud.py    bot API posting, WebDAV/CalDAV client
+  talk.py         bot API posting (signed messages)
+  dav.py          WebDAV files: paths, attachment download, response log
+  caldav.py       CalDAV client (events, ICS) + shared escape helpers
+  carddav.py      CardDAV client (contacts, vCard)
   pi.py           pi config check, bubblewrap sandbox, JSONL run,
                   --system-prompt persona injection
   tasks.py        per-room queues + workers, retries, heartbeat, !stop

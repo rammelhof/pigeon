@@ -16,7 +16,7 @@ import time
 from .config import (BOTS_DIR, HEARTBEAT_INTERVAL, MAX_RETRIES,
                      MESSAGE_BATCH_WINDOW, PI_TIMEOUT,
                      STATE_SCAN_EVERY, log)
-from .nextcloud import post_message
+from .talk import post_message
 from .pi import run_pi_once
 from .room import (clear_running, mark_running, room_mode, save_thinking,
                    state_read, state_update)

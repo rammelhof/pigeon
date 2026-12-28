@@ -18,8 +18,9 @@ from flask import Flask, jsonify, request
 from . import indicator, nc_proxy, scheduler, skills, stt, tasks
 from .config import (BOTS_DIR, COMMIT, HEARTBEAT_INTERVAL, PI_CONFIG_DIR,
                      TALK_BOT_SECRET, VERSION, log)
-from .nextcloud import (apply_file_param, dav_file_url, payload_file_param,
-                        post_message, save_download)
+from .dav import (apply_file_param, dav_file_url, payload_file_param,
+                   save_download)
+from .talk import post_message
 from .pi import pi_config_status
 from .room import (BOT_NAME_RE, HELP_TEXT, clean_session_and_workspace,
                    reset_session,
