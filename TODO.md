@@ -46,6 +46,7 @@ direction, and an acceptance check.
 | 20 | Unpinned requirements | OPEN |
 | 21 | Command dispatch if-chain in `webhook()` | OPEN — optional polish |
 | 22 | Cross-thread flags rely on the GIL | OPEN — comment only |
+| 23 | Smoke suite is flaky (different failures per run) | OPEN |
 
 ---
 
@@ -294,6 +295,28 @@ Done in commit `50e2899` (public `dbg` in `dav.py`).
   writes are atomic in practice); no behavioural change.
 - **Acceptance:** comments added; smoke suite green.
 
+## 23. Smoke suite is flaky — OPEN
+
+- **Where:** `test/` (harness + sections), observed on 2026-12-28 against
+  both the pre-split commit (2dd8003) and main: each run fails a *different*
+  check, mostly in `test/sections/ncproxy.py` ("case-corrects a folder",
+  "update unknown calendar: 404 + calendar list", "delete appointment by
+  uid") and `test/sections/commands.py` ("!stop: only the ack and the
+  stopped-reply").
+- **Problem:** The suite is supposed to be idempotent and deterministic
+  (AGENTS.md rule 2), but fails intermittently — an agent working through
+  this backlog cannot trust a single green/red run.
+- **Fix direction:** Run the suite in a loop (e.g. 10×) to find the failure
+  distribution; the failing checks share a pattern: they assert on shared
+  fake-server state (`nc_stub.H.files` / `H.events`) or on timing
+  (`wait_room_done`, batch window, heartbeat with PI_TIMEOUT=3). Likely a
+  race between the app's background threads (heartbeat/scheduler/worker,
+  all at 1 s intervals in tests) and the section's HTTP assertions — e.g.
+  a heartbeat kill or a state-scan requeue landing mid-section. Options:
+  freeze background threads during deterministic sections, make the checks
+  retry-tolerant, or isolate state per section.
+- **Acceptance:** `python test/smoke.py` passes 10/10 consecutive runs.
+
 ---
 
 ## Suggested order for an agent
@@ -307,3 +330,6 @@ Done in commit `50e2899` (public `dbg` in `dav.py`).
 7. **8, 11, 15** (input hardening, quick wins)
 8. **10, 12, 14** (investigate/decide items — record outcomes)
 9. **18, 19, 20, 21, 22** (polish)
+
+**But do 23 first** — the flaky suite undermines the acceptance criteria of
+every other item.
