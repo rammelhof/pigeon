@@ -12,6 +12,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class H(BaseHTTPRequestHandler):
+    # HTTP/1.1 keep-alive: the app's pooled session reuses connections;
+    # HTTP/1.0 (close after every response) makes that churn abort
+    # connections under load (Windows: ConnectionAbortedError 10053).
+    # All responses below therefore carry a Content-Length (0 where the
+    # body is empty), which keep-alive framing requires.
+    protocol_version = "HTTP/1.1"
+
     # every bot API message received (room token, message) — for tests
     received = []
     # Basic auth for WebDAV: {user: password}
@@ -175,7 +182,9 @@ class H(BaseHTTPRequestHandler):
     post_fail = ""
 
     def _json(self, obj, code=200):
-        body = json.dumps(obj).encode()
+        # 204/304 must not carry a body — and with keep-alive framing a
+        # stray body would desync the connection
+        body = b"" if code in (204, 304) else json.dumps(obj).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -368,6 +377,9 @@ class H(BaseHTTPRequestHandler):
         return auth is not None and H.share_auth.get(auth[0]) == auth[1]
 
     def do_PROPFIND(self):
+        # consume the request body (the app sends a prop query) — with
+        # keep-alive framing an unread body would desync the connection
+        self._body()
         if not self._dav_ok():
             self._json({"error": "unauthorized"}, code=401)
             return
@@ -546,6 +558,7 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/remote.php/webdav/"):
             H.files[self.path[len("/remote.php/webdav/"):]] = data
             self.send_response(201)
+            self.send_header("Content-Length", "0")
             self.end_headers()
         elif self.path.startswith("/remote.php/dav/calendars/"):
             parts = self.path.rstrip("/").split("/")
@@ -555,6 +568,7 @@ class H(BaseHTTPRequestHandler):
             lst[:] = [x for x in lst if x["uid"] != ev["uid"]]
             lst.append(ev)
             self.send_response(201)
+            self.send_header("Content-Length", "0")
             self.end_headers()
         elif self.path.startswith("/remote.php/dav/addressbooks/"):
             sub = H._ab_sub(self.path)
@@ -563,6 +577,7 @@ class H(BaseHTTPRequestHandler):
                 uri = file.replace(".vcf", "")
                 H.contacts.setdefault(book, {})[uri] = data.decode("utf-8")
             self.send_response(201)
+            self.send_header("Content-Length", "0")
             self.end_headers()
         else:
             self._json({"ok": True}, code=204)
@@ -642,7 +657,13 @@ class H(BaseHTTPRequestHandler):
 
 def make_server(port=8099, secret=None):
     H.secret = secret
-    s = ThreadingHTTPServer(("127.0.0.1", port), H)
+
+    class _Server(ThreadingHTTPServer):
+        # default backlog is 5; the test storm overflows it (Windows:
+        # ConnectionAbortedError 10053) — see harness.py
+        request_queue_size = 128
+
+    s = _Server(("127.0.0.1", port), H)
     s.daemon_threads = True
     return s
 

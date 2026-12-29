@@ -20,6 +20,14 @@ import traceback
 import urllib.error
 import urllib.request
 
+# socketserver's default listen backlog is 5 — the test storm (32 app
+# threads + fake-pi callbacks + 1s heartbeat/scheduler threads) overflows
+# it; on Windows an overflowed backlog surfaces as ConnectionAbortedError
+# (10053) on the client side, which made the suite flaky. Raise it for
+# every server started from this process (fake NC stub + werkzeug app).
+import socketserver  # noqa: E402
+socketserver.TCPServer.request_queue_size = 128
+
 try:  # Windows consoles are cp1252 by default
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")

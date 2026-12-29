@@ -32,7 +32,7 @@ direction, and an acceptance check.
 | 6 | TOCTOU in `resolve_room_folder` | OPEN |
 | 7 | Secret file permissions + atomicity | OPEN |
 | 8 | Unbounded request bodies / in-memory buffering | OPEN |
-| 9 | No retry/backoff on `post_message` | OPEN |
+| 9 | No retry/backoff on `post_message` | PARTIAL — `pigeon/net.py` now retries 429/5xx + connection errors for all NC calls incl. posts; the item-9 acceptance test (stub fails first N posts, message still arrives) is still open |
 | 10 | Scheduler lost-update with pi editing schedules.json | OPEN |
 | 11 | XML injection in `dav_file_url` | OPEN |
 | 12 | Prompt via CLI argv (ARG_MAX / `ps` leak) | OPEN — investigate first |
@@ -46,7 +46,7 @@ direction, and an acceptance check.
 | 20 | Unpinned requirements | OPEN |
 | 21 | Command dispatch if-chain in `webhook()` | OPEN — optional polish |
 | 22 | Cross-thread flags rely on the GIL | OPEN — comment only |
-| 23 | Smoke suite is flaky (different failures per run) | OPEN |
+| 23 | Smoke suite is flaky (different failures per run) | DONE (10/10 green) |
 
 ---
 
@@ -295,14 +295,43 @@ Done in commit `50e2899` (public `dbg` in `dav.py`).
   writes are atomic in practice); no behavioural change.
 - **Acceptance:** comments added; smoke suite green.
 
-## 23. Smoke suite is flaky — OPEN
+## 23. Smoke suite is flaky — DONE
+
+Fixed 2026-12-29, verified with 10/10 consecutive green runs.
+
+- **Root cause (two combined factors, both Windows-dev-environment):**
+  1. `socketserver.TCPServer.request_queue_size` defaults to 5 — the test
+     storm (32 app threads + fake-pi callbacks + 1s heartbeat/scheduler
+     threads) overflows the listen backlog; an overflowed backlog makes
+     Windows RST the connection → `ConnectionAbortedError(10053)` on the
+     client side (the app's `requests` calls to the stub).
+  2. Connection churn: bare `requests.request()` opens a fresh TCP
+     connection per call; Windows aborts some of them under bursty load.
+- **Fix:**
+  - `test/harness.py`: `socketserver.TCPServer.request_queue_size = 128`
+    (covers the stub and the werkzeug app server).
+  - `test/nc_stub.py`: `request_queue_size = 128` (standalone runs),
+    `protocol_version = "HTTP/1.1"` keep-alive, framing fixed: no body on
+    204 (`_json`), `Content-Length: 0` on the bodyless 201s, and
+    `do_PROPFIND` now consumes its request body (an unread body desyncs
+    keep-alive connections — this turned the flakiness into a hard 10/10
+    failure until fixed).
+  - `pigeon/net.py` (new): one pooled, retry-enabled `requests.Session`
+    for all outbound Nextcloud calls (talk/dav/caldav/carddav/nc_proxy):
+    Retry(total=4, backoff 0.3s + jitter, status_forcelist 429/5xx,
+    allowed_methods=None so PROPFIND/SEARCH/REPORT/PUT/DELETE are
+    retried too, raise_on_status=False so callers keep their status
+    handling). Pooled keep-alive connections also remove most of the
+    churn that triggered the aborts.
+- **Acceptance (met):** `python test/smoke.py` passed 10/10 consecutive
+  runs (previously ~50% of runs failed with a different check each).
 
 - **Where:** `test/` (harness + sections), observed on 2026-12-28 against
   both the pre-split commit (2dd8003) and main: each run fails a *different*
   check, mostly in `test/sections/ncproxy.py` ("case-corrects a folder",
   "update unknown calendar: 404 + calendar list", "delete appointment by
   uid") and `test/sections/commands.py` ("!stop: only the ack and the
-  stopped-reply").
+  stopped-reply"). *(Kept for the record — see the DONE section above.)*
 - **Problem:** The suite is supposed to be idempotent and deterministic
   (AGENTS.md rule 2), but fails intermittently — an agent working through
   this backlog cannot trust a single green/red run.
@@ -331,5 +360,6 @@ Done in commit `50e2899` (public `dbg` in `dav.py`).
 8. **10, 12, 14** (investigate/decide items — record outcomes)
 9. **18, 19, 20, 21, 22** (polish)
 
-**But do 23 first** — the flaky suite undermines the acceptance criteria of
-every other item.
+**Item 23 is done — the suite is now deterministic (10/10), so the
+acceptance criteria of the remaining items can be trusted.** Remaining
+order:

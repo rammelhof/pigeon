@@ -11,7 +11,7 @@ import uuid
 from urllib.parse import unquote
 from xml.sax.saxutils import unescape
 
-import requests
+from . import net
 
 from .caldav import ics_escape, ics_unescape
 from .config import NEXTCLOUD_URL
@@ -33,7 +33,7 @@ def carddav_home(creds):
                 "<d:displayname/></prop></d:propfind>")
         r = None
         for cand in (root + "users/" + name + "/", root + name + "/"):
-            r = requests.request("PROPFIND", cand, auth=creds,
+            r = net.request("PROPFIND", cand, auth=creds,
                                  data=body.encode(),
                                  headers={"Depth": "0",
                                           "Content-Type": "text/xml"},
@@ -60,7 +60,7 @@ def carddav_books(creds):
             "<d:displayname/><d:resourcetype/></prop>")
     body = ("<?xml version='1.0'?>"
             "<d:propfind xmlns:d='DAV:'>" + prop + "</d:propfind>")
-    r = requests.request("PROPFIND", base, auth=creds, data=body.encode(),
+    r = net.request("PROPFIND", base, auth=creds, data=body.encode(),
                          headers={"Depth": "1", "Content-Type": "text/xml"},
                          timeout=30)
     dbg(r, f"PROPFIND {base}")
@@ -254,7 +254,7 @@ def carddav_list(creds, abid, query=None):
                 f"<c:text-match collation='i;ascii-casemap'>{q}"
                 "</c:text-match></c:prop-filter></c:filter>"
                 "</c:addressbook-query>")
-        r = requests.request("REPORT", base, auth=creds,
+        r = net.request("REPORT", base, auth=creds,
                              data=body.encode(),
                              headers={"Depth": "1",
                                       "Content-Type": "text/xml"},
@@ -278,7 +278,7 @@ def carddav_list(creds, abid, query=None):
         out = []
         for uri, modified in found[:25]:
             fn = ""
-            r2 = requests.get(base + "/" + uri + ".vcf", auth=creds,
+            r2 = net.request("GET", base + "/" + uri + ".vcf", auth=creds,
                               timeout=30)
             if r2.status_code == 200:
                 fn = _vcf_view(_vcf_parse(r2.text)).get("fn") or ""
@@ -293,7 +293,7 @@ def carddav_list(creds, abid, query=None):
             "<d:getlastmodified/></prop>")
     body = ("<?xml version='1.0'?>"
             "<d:propfind xmlns:d='DAV:'>" + prop + "</d:propfind>")
-    r = requests.request("PROPFIND", base, auth=creds, data=body.encode(),
+    r = net.request("PROPFIND", base, auth=creds, data=body.encode(),
                          headers={"Depth": "1", "Content-Type": "text/xml"},
                          timeout=30)
     dbg(r, f"PROPFIND {base}")
@@ -324,7 +324,7 @@ def carddav_get(creds, abid, uri):
     """One contact, fully parsed (fn, name, org, title, email[], tel[],
     url[], bday, note, categories, uid, uri)."""
     abid = carddav_resolve(creds, abid)
-    r = requests.get(carddav_home(creds) + f"{abid}/{uri}.vcf",
+    r = net.request("GET", carddav_home(creds) + f"{abid}/{uri}.vcf",
                      auth=creds, timeout=30)
     dbg(r, f"GET contact {abid}/{uri}")
     if r.status_code == 404:
@@ -343,7 +343,7 @@ def carddav_create(creds, abid, spec):
     if not str(spec.get("fn") or "").strip():
         raise ValueError("fn (display name) is required")
     props, uid = _spec_to_props(spec)
-    r = requests.put(carddav_home(creds) + f"{abid}/{uid}.vcf",
+    r = net.request("PUT", carddav_home(creds) + f"{abid}/{uid}.vcf",
                      data=_vcf_lines(props).encode(), auth=creds,
                      headers={"Content-Type": "text/vcard"}, timeout=30)
     dbg(r, f"PUT contact {abid}/{uid}")
@@ -358,7 +358,7 @@ def carddav_update(creds, abid, uri, spec):
     clears it), every omitted one keeps it. Unmodeled properties
     (photo etc.) survive. Returns the updated contact."""
     abid = carddav_resolve(creds, abid)
-    r = requests.get(carddav_home(creds) + f"{abid}/{uri}.vcf",
+    r = net.request("GET", carddav_home(creds) + f"{abid}/{uri}.vcf",
                      auth=creds, timeout=30)
     if r.status_code == 404:
         raise ContactNotFound(uri)
@@ -380,7 +380,7 @@ def carddav_update(creds, abid, uri, spec):
                 if v:
                     props.append({"name": name, "params": {}, "value": v})
     _vcf_drop(props, "VERSION")  # rewritten by _vcf_lines
-    r = requests.put(carddav_home(creds) + f"{abid}/{uri}.vcf",
+    r = net.request("PUT", carddav_home(creds) + f"{abid}/{uri}.vcf",
                      data=_vcf_lines(props).encode(), auth=creds,
                      headers={"Content-Type": "text/vcard"}, timeout=30)
     dbg(r, f"PUT contact {abid}/{uri}")
@@ -391,7 +391,7 @@ def carddav_update(creds, abid, uri, spec):
 
 def carddav_delete(creds, abid, uri):
     abid = carddav_resolve(creds, abid)
-    r = requests.delete(carddav_home(creds) + f"{abid}/{uri}.vcf",
+    r = net.request("DELETE", carddav_home(creds) + f"{abid}/{uri}.vcf",
                         auth=creds, timeout=30)
     dbg(r, f"DELETE contact {abid}/{uri}")
     if r.status_code not in (200, 204):

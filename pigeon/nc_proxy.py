@@ -28,7 +28,7 @@ import os
 import re
 from datetime import datetime, timedelta
 
-import requests
+from . import net
 from flask import Blueprint, Response, jsonify, request
 
 from .config import BOTS_DIR, MAX_FILE_SIZE_MB, NEXTCLOUD_URL, log
@@ -93,7 +93,7 @@ def _propfind(rel, creds):
     prop = ("<prop xmlns:d='DAV:'><d:displayname/><d:getcontentlength/>"
             "<d:getlastmodified/><d:resourcetype/></prop>")
     body = f"<?xml version='1.0'?><d:propfind xmlns:d='DAV:'>{prop}</d:propfind>"
-    r = requests.request("PROPFIND", NEXTCLOUD_URL + dav_path(rel) + "/",
+    r = net.request("PROPFIND", NEXTCLOUD_URL + dav_path(rel) + "/",
                          auth=creds, data=body.encode(),
                          headers={"Depth": "1",
                                   "Content-Type": "text/xml"}, timeout=30)
@@ -189,7 +189,7 @@ def _file_download(rel, creds):
     resolved, entry = _resolve(rel, creds)
     if entry is None or entry["type"] != "file":
         return jsonify({"error": f"not found: {rel}"}), 404
-    with requests.get(NEXTCLOUD_URL + dav_path(resolved),
+    with net.request("GET", NEXTCLOUD_URL + dav_path(resolved),
                       auth=creds, stream=True, timeout=(10, 600)) as r:
         if r.status_code >= 400:
             return jsonify({"error": f"download: HTTP {r.status_code}"}), 502
@@ -223,7 +223,7 @@ def files_upload(bot, room):
     if len(body) > cap:
         return jsonify({"error": f"file exceeds {MAX_FILE_SIZE_MB:.0f} MB"}), 413
     try:
-        r = requests.put(NEXTCLOUD_URL + url, auth=creds, data=body,
+        r = net.request("PUT", NEXTCLOUD_URL + url, auth=creds, data=body,
                          timeout=(10, 600))
     except Exception as e:
         log.warning("nc upload failed: %s", e)
@@ -246,7 +246,7 @@ def files_delete(bot, room):
     rel = _resolved_parent(rel, creds) or rel
     url = dav_path(rel)
     try:
-        r = requests.delete(NEXTCLOUD_URL + url, auth=creds, timeout=30)
+        r = net.request("DELETE", NEXTCLOUD_URL + url, auth=creds, timeout=30)
     except Exception as e:
         log.warning("nc delete failed: %s", e)
         return jsonify({"error": str(e)}), 502
@@ -381,7 +381,7 @@ def calendar_delete(bot, room, calid, uid):
         return jsonify({"error": "bad calendar id or uid"}), 400
     try:
         calid = caldav_resolve(creds, calid)
-        r = requests.delete(f"{caldav_base(creds[0])}/{calid}/{uid}.ics",
+        r = net.request("DELETE", f"{caldav_base(creds[0])}/{calid}/{uid}.ics",
                             auth=creds, timeout=30)
     except UnknownCalendar as e:
         return _unknown(e)

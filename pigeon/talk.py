@@ -7,7 +7,7 @@ the way out: the model may echo them, the room may not.
 
 import json
 
-import requests
+from . import net
 
 from .config import NEXTCLOUD_URL, TALK_BOT_SECRET
 from .github import redact
@@ -28,7 +28,7 @@ def post_message(room, message, silent=False):
     body = {"message": message}
     if silent:
         body["silent"] = True
-    r = requests.post(url, data=json.dumps(body).encode(),
+    r = net.request("POST", url, data=json.dumps(body).encode(),
                       headers=headers, timeout=30)
     if r.status_code >= 400:
         raise RuntimeError(f"post to chat failed: {r.status_code} {r.text[:200]}")

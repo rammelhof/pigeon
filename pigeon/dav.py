@@ -18,7 +18,7 @@ import os
 import re
 import time
 
-import requests
+from . import net
 
 from .config import MAX_FILE_SIZE_MB, NEXTCLOUD_URL, log
 from .room import room_creds
@@ -85,7 +85,7 @@ def dav_file_url(creds, file_id):
         "<d:where><d:eq><d:prop><oc:fileid/></d:prop>"
         f"<d:literal>{file_id}</d:literal></d:eq></d:where><d:orderby/>"
         "</d:basicsearch></d:searchrequest>")
-    r = requests.request("SEARCH", f"{NEXTCLOUD_URL}/remote.php/dav",
+    r = net.request("SEARCH", f"{NEXTCLOUD_URL}/remote.php/dav",
                          auth=creds, data=xml.encode(),
                          headers={"Content-Type": "application/xml",
                                   "Depth": "0"}, timeout=30)
@@ -117,7 +117,7 @@ def save_download(dl_url, name, dest_dir, auth=None):
     cap = int(MAX_FILE_SIZE_MB * 1024 * 1024)
     size, tmp = 0, dest + ".part"
     try:
-        with requests.get(dl_url, auth=auth, stream=True,
+        with net.request("GET", dl_url, auth=auth, stream=True,
                           timeout=(10, 600)) as r:
             if r.status_code >= 400:
                 raise RuntimeError(f"download: HTTP {r.status_code}")

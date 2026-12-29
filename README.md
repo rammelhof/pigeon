@@ -355,6 +355,7 @@ pigeon/
                   !github
   modes/          persona prompts (replace pi's system prompt) + start-prompt instructions (!mode)
   talk.py         bot API posting (signed messages)
+  net.py          shared pooled+retry HTTP session (Nextcloud calls)
   dav.py          WebDAV files: paths, attachment download, response log
   caldav.py       CalDAV client (events, ICS) + shared escape helpers
   carddav.py      CardDAV client (contacts, vCard)

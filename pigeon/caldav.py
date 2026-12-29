@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote
 from xml.sax.saxutils import unescape
 
-import requests
+from . import net
 
 from .config import NEXTCLOUD_URL
 from .dav import dbg
@@ -186,7 +186,7 @@ def caldav_calendars(creds):
             "<d:displayname/><d:resourcetype/><c:calendar-color/></prop>")
     body = ("<?xml version='1.0'?>"
             "<d:propfind xmlns:d='DAV:'>" + prop + "</d:propfind>")
-    r = requests.request("PROPFIND", base, auth=creds, data=body.encode(),
+    r = net.request("PROPFIND", base, auth=creds, data=body.encode(),
                          headers={"Depth": "1", "Content-Type": "text/xml"},
                          timeout=30)
     dbg(r, f"PROPFIND {base}")
@@ -247,7 +247,7 @@ def caldav_events(creds, calid, t_from, t_to):
             "<d:propfind xmlns:d='DAV:' "
             "xmlns:c='urn:ietf:params:xml:ns:caldav'>"
             "<d:prop><c:calendar-data/></d:prop></d:propfind>")
-    r = requests.request("PROPFIND", f"{caldav_base(creds[0])}/{calid}/",
+    r = net.request("PROPFIND", f"{caldav_base(creds[0])}/{calid}/",
                          auth=creds, data=body.encode(),
                          headers={"Depth": "1", "Content-Type": "text/xml"},
                          timeout=120)
@@ -316,7 +316,7 @@ def caldav_create(creds, calid, spec):
     for al in (spec.get("alarms") or []):
         ics += _alarm_lines(al)
     ics += ["END:VEVENT", "END:VCALENDAR"]
-    r = requests.put(f"{caldav_base(creds[0])}/{calid}/{uid}.ics",
+    r = net.request("PUT", f"{caldav_base(creds[0])}/{calid}/{uid}.ics",
                      auth=creds, data=("\r\n".join(ics)).encode(),
                      headers={"Content-Type": "text/calendar"}, timeout=30)
     if r.status_code not in (201, 204):
@@ -373,7 +373,7 @@ def caldav_get_event(creds, calid, uid):
     """One event of a calendar (plain GET, ETag) -> its full dict
     (all fields _vevents parses). Raises RuntimeError when missing."""
     calid = caldav_resolve(creds, calid)
-    r = requests.get(f"{caldav_base(creds[0])}/{calid}/{uid}.ics",
+    r = net.request("GET", f"{caldav_base(creds[0])}/{calid}/{uid}.ics",
                      auth=creds, timeout=30)
     dbg(r, f"GET event {calid}/{uid}")
     if r.status_code == 404:
@@ -423,20 +423,20 @@ def caldav_update(creds, calid, uid, spec):
     target = caldav_resolve(creds, spec["calendar"]) \
         if spec.get("calendar") else calid
     if target != calid:
-        r = requests.put(f"{caldav_base(creds[0])}/{target}/{uid}.ics",
+        r = net.request("PUT", f"{caldav_base(creds[0])}/{target}/{uid}.ics",
                          auth=creds, data=body.encode(),
                          headers={"Content-Type": "text/calendar"},
                          timeout=30)
         dbg(r, f"MOVE event {uid} -> {target}")
         if r.status_code not in (200, 201, 204):
             raise RuntimeError(f"move: HTTP {r.status_code}")
-        r = requests.delete(f"{caldav_base(creds[0])}/{calid}/{uid}.ics",
+        r = net.request("DELETE", f"{caldav_base(creds[0])}/{calid}/{uid}.ics",
                             auth=creds, timeout=30)
         dbg(r, f"DELETE old event {calid}/{uid}")
         if r.status_code not in (200, 204):
             raise RuntimeError(f"delete old copy: HTTP {r.status_code}")
     else:
-        r = requests.put(f"{caldav_base(creds[0])}/{calid}/{uid}.ics",
+        r = net.request("PUT", f"{caldav_base(creds[0])}/{calid}/{uid}.ics",
                          auth=creds, data=body.encode(),
                          headers={"Content-Type": "text/calendar"},
                          timeout=30)

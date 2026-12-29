@@ -16,6 +16,7 @@ state in per-room folders under `$BOTS_DIR`. See `README.md` for user docs.
 | `pigeon/security.py` | HMAC signature verification, room tokens |
 | `pigeon/room.py` | Per-room state (`.room.json`, session/workspace, lifecycle) |
 | `pigeon/talk.py` | Talk bot API posting (signed messages) |
+| `pigeon/net.py` | Shared pooled+retry HTTP session for all Nextcloud calls |
 | `pigeon/dav.py` | WebDAV files: response logging, paths, file attachment download |
 | `pigeon/caldav.py` | CalDAV client (events, ICS) + shared text escape helpers |
 | `pigeon/carddav.py` | CardDAV client (contacts, vCard) |
