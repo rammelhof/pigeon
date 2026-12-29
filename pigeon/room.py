@@ -15,12 +15,15 @@ import shutil
 import threading
 
 from .config import BOTS_DIR, DEFAULT_MODE, MODES_DIR, log
+from .fsutil import replace_atomic
 
 BOT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 BOT_DIR_RE = re.compile(r"[a-z0-9][a-z0-9_-]*")
 ROOM_DIR_RE = re.compile(r"[a-z0-9][a-z0-9_.-]*")
 
-_lock = threading.Lock()
+# reentrant: claim_room_folder holds it while calling write_room_token /
+# room_meta_update, which take it again
+_lock = threading.RLock()
 
 
 def folder_for_room(room_id, room_name):
@@ -34,11 +37,28 @@ def resolve_room_folder(bot, room, room_name):
     Nextcloud rooms may share a display name (e.g. two 1:1s named
     "Team") — the second one then gets <name-slug>-<token prefix> so
     workspaces/sessions never mix. Existing rooms keep their plain
-    name folder (the stored token still matches)."""
+    name folder (the stored token still matches).
+
+    NOTE: the token check alone is racy (two same-named rooms arriving
+    concurrently both see "no token yet") — callers that claim a room
+    must use claim_room_folder, which holds the lock across check AND
+    token write."""
     base = folder_for_room(room, room_name)
     if room_token(room_dir(bot, base)) not in (None, room):
         return f"{base}-{room[:8]}"
     return base
+
+
+def claim_room_folder(bot, room, room_name):
+    """(cwd, folder) for a room, claimed atomically: the folder check and
+    the token write happen under one lock, so two rooms that share a
+    display name can never end up in the same folder."""
+    with _lock:
+        folder = resolve_room_folder(bot, room, room_name)
+        cwd = room_dir(bot, folder)
+        os.makedirs(cwd, exist_ok=True)
+        write_room_token(cwd, room)
+        return cwd, folder
 
 
 def room_dir(bot, folder):
@@ -66,8 +86,23 @@ def room_meta_write(cwd, meta):
     tmp = path + ".tmp"
     with open(tmp, "w") as f:
         json.dump(meta, f)
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, path)
+    try:
+        os.chmod(tmp, 0o600)  # holds the room's app password
+    except OSError:
+        pass
+    replace_atomic(tmp, path)
+
+
+def room_meta_update(cwd, fn):
+    """Read-modify-write .room.json under the module lock. Webhook and
+    worker threads update the same file concurrently (token, app password,
+    mention gate, persona mode, greeted) — without the lock one read-
+    modify-write can clobber another."""
+    with _lock:
+        meta = room_meta_read(cwd)
+        fn(meta)
+        room_meta_write(cwd, meta)
+        return meta
 
 
 def room_token(cwd):
@@ -76,11 +111,8 @@ def room_token(cwd):
 
 
 def write_room_token(cwd, token):
-    meta = room_meta_read(cwd)
-    if meta.get("token") == str(token):
-        return
-    meta["token"] = str(token)
-    room_meta_write(cwd, meta)
+    """Conversation token of the room (written by the webhook)."""
+    room_meta_update(cwd, lambda meta: meta.update(token=str(token)))
 
 
 def room_creds(cwd):
@@ -117,7 +149,7 @@ def state_update(cwd, fn):
         tmp = _state_path(cwd) + ".tmp"
         with open(tmp, "w") as f:
             json.dump(state, f)
-        os.replace(tmp, _state_path(cwd))
+        replace_atomic(tmp, _state_path(cwd))
         return state
 
 
@@ -153,10 +185,10 @@ def handle_pw_command(message, cwd, room):
     the message is not a !pw command."""
     m = PW_SET_RE.match(message)
     if m:
-        meta = room_meta_read(cwd)
-        meta["nextcloud_user"], meta["nextcloud_password"] = m.group(1), \
-            m.group(2)
-        room_meta_write(cwd, meta)
+        def upd(meta):
+            meta["nextcloud_user"] = m.group(1)
+            meta["nextcloud_password"] = m.group(2)
+        room_meta_update(cwd, upd)
         log.info("room %s: app password stored for user %s",
                  os.path.basename(cwd), m.group(1))
         return ("App password saved for file access in this room "
@@ -345,8 +377,10 @@ def handle_mention_command(message, cwd):
                    "required")
                 + " in this room. Use !mention on or !mention off to "
                   "change it.")
-    meta["mention_only"] = (mode == "on")
-    room_meta_write(cwd, meta)
+
+    def upd(meta):
+        meta["mention_only"] = (mode == "on")
+    room_meta_update(cwd, upd)
     log.info("room %s: mention-only mode %s",
              os.path.basename(cwd), mode)
     return ("Only messages starting with " + mention + " are handled in "
@@ -421,12 +455,12 @@ def room_mode(cwd):
 
 
 def set_room_mode(cwd, mode):
-    meta = room_meta_read(cwd)
-    if mode == DEFAULT_MODE:
-        meta.pop("mode", None)      # the default needs no entry
-    else:
-        meta["mode"] = mode
-    room_meta_write(cwd, meta)
+    def upd(meta):
+        if mode == DEFAULT_MODE:
+            meta.pop("mode", None)   # the default needs no entry
+        else:
+            meta["mode"] = mode
+    room_meta_update(cwd, upd)
     log.info("room %s: persona mode %s", os.path.basename(cwd), mode)
 
 
@@ -607,9 +641,7 @@ def _meta_greeted(cwd):
 
 
 def mark_greeted(cwd):
-    meta = room_meta_read(cwd)
-    meta["greeted"] = True
-    room_meta_write(cwd, meta)
+    room_meta_update(cwd, lambda meta: meta.update(greeted=True))
 
 
 def handle_bot_added(bot, room_name, cwd):
@@ -617,10 +649,10 @@ def handle_bot_added(bot, room_name, cwd):
     Talk name (for the mention gate). Returns the message to post, or
     None when this room was already greeted."""
     if bot:
-        meta = room_meta_read(cwd)
-        if meta.get("bot_name") != bot:
-            meta["bot_name"] = bot
-            room_meta_write(cwd, meta)
+        def upd(meta):
+            if meta.get("bot_name") != bot:
+                meta["bot_name"] = bot
+        room_meta_update(cwd, upd)
     if _meta_greeted(cwd):
         return None
     mark_greeted(cwd)

@@ -16,26 +16,30 @@ import time
 from flask import Flask, jsonify, request
 
 from . import indicator, nc_proxy, scheduler, skills, stt, tasks
-from .config import (BOTS_DIR, COMMIT, HEARTBEAT_INTERVAL, PI_CONFIG_DIR,
-                     TALK_BOT_SECRET, VERSION, log)
+from .config import (BOTS_DIR, COMMIT, HEARTBEAT_INTERVAL, MAX_FILE_SIZE_MB,
+                     NEXTCLOUD_URL, PI_CONFIG_DIR, TALK_BOT_SECRET, VERSION,
+                     log)
 from .dav import (apply_file_param, dav_file_url, payload_file_param,
                    save_download)
 from .talk import post_message
 from .pi import pi_config_status
 from .room import (BOT_NAME_RE, HELP_TEXT, clean_session_and_workspace,
                    reset_session,
-                   resolve_room_folder, handle_bot_added, handle_bot_removed,
+                   claim_room_folder, handle_bot_added, handle_bot_removed,
                    handle_github_command, handle_mention_command,
                    handle_memory_command,
                    handle_mode_command, handle_pw_command,
                    handle_status_command,
                    handle_thinking_command, room_creds,
-                   room_dir, room_meta_read, room_mode, strip_mention,
-                   TRANSCRIBE_MODE, write_room_token)
+                   room_meta_read, room_mode, strip_mention,
+                   TRANSCRIBE_MODE)
 from .security import verify_webhook_signature
 
 app = Flask(__name__)
 app.register_blueprint(nc_proxy.bp)
+# request body cap (Flask answers 413 before buffering anything): the /nc
+# file upload is the largest legitimate body (MAX_FILE_SIZE_MB)
+app.config["MAX_CONTENT_LENGTH"] = int(MAX_FILE_SIZE_MB * 1024 * 1024)
 
 
 # ---------------------------------------------------------------- core ----
@@ -49,6 +53,9 @@ def index():
 
 @app.get("/health")
 def health():
+    # ops endpoint: exposes room paths, task previews and live thinking —
+    # decision (TODO item 14): keep as-is, the port is container-internal
+    # on a trusted network; trim or gate it before exposing 8080 publicly
     pi_ok, pi_config_file = pi_config_status()
     tasks_list, stats, heartbeat = tasks.snapshot()
     stats["uptime_seconds"] = round(time.time() - stats["started_at"], 1)
@@ -142,13 +149,12 @@ def webhook(bot):
 
     room = parsed["room"]
     room_name = parsed["room_name"]
-    folder = resolve_room_folder(bot, room, room_name)
-    cwd = room_dir(bot, folder)
+    # claim the room folder atomically (token check + write under one
+    # lock — two rooms sharing a display name can never mix)
+    cwd, folder = claim_room_folder(bot, room, room_name)
 
     # bot added to the room -> one-time greeting (no pi involved)
     if parsed["action"] == "bot_joined":
-        os.makedirs(cwd, exist_ok=True)
-        write_room_token(cwd, room)  # needed for scheduled tasks to reply
         reply = handle_bot_added(parsed.get("bot_name") or bot, room_name,
                                  cwd)
         if reply:
@@ -173,9 +179,6 @@ def webhook(bot):
 
     if not message:
         return jsonify({"ignored": "empty message"}), 200
-
-    os.makedirs(cwd, exist_ok=True)
-    write_room_token(cwd, room)  # needed for scheduled tasks to reply
 
     # room command: app password for file access (never reaches pi)
     reply = handle_pw_command(message, cwd, room)
@@ -316,8 +319,6 @@ def handle_voice_message(bot, folder, room, f, cwd, sender):
     In transcribe mode the posted text is the final answer (no pi).
     Any failure is reported in the chat — pi never sees the raw audio."""
     name = f.get("name") or "voice message"
-    os.makedirs(cwd, exist_ok=True)
-    write_room_token(cwd, room)  # needed for scheduled tasks to reply
 
     cfg = stt.transcription_config()
     if cfg is None:
@@ -414,6 +415,12 @@ def startup():
     signal.signal(signal.SIGTERM, _shutdown)
     signal.signal(signal.SIGINT, _shutdown)
     os.makedirs(BOTS_DIR, exist_ok=True)
+    if not TALK_BOT_SECRET:
+        log.warning("TALK_BOT_SECRET is empty — every incoming webhook "
+                    "will be rejected with 403 (set it via "
+                    "`occ talk:bot:install <name> <secret> <url> ...`)")
+    if not NEXTCLOUD_URL:
+        log.warning("NEXTCLOUD_URL is empty — posting to chat will fail")
     stt.ensure_config_file()  # .pigeon.json boilerplate in the bots folder
     synced = skills.sync_skills()
     if synced:

@@ -28,6 +28,7 @@ import subprocess
 import requests
 
 from .config import BOTS_DIR, log
+from .fsutil import replace_atomic
 
 PIGEON_JSON = os.path.join(BOTS_DIR, ".pigeon.json")
 TIMEOUT = 120  # seconds for the whole transcription request
@@ -50,9 +51,15 @@ def ensure_config_file():
     if os.path.isfile(PIGEON_JSON):
         return False
     os.makedirs(BOTS_DIR, exist_ok=True)
-    with open(PIGEON_JSON, "w") as fh:
+    tmp = PIGEON_JSON + ".tmp"
+    with open(tmp, "w") as fh:
         json.dump(BOILERPLATE, fh, indent=2)
         fh.write("\n")
+    try:
+        os.chmod(tmp, 0o600)  # will hold the STT api key
+    except OSError:
+        pass
+    replace_atomic(tmp, PIGEON_JSON)
     log.info("created %s — fill in the transcription section", PIGEON_JSON)
     return True
 

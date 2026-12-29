@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <link rel="shortcut icon" href="../img/favicon.ico" />
+    <title>Bots and webhooks - Nextcloud Talk API documentation</title>
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Bots and webhooks";
+        var mkdocs_page_input_path = "bots.md";
+        var mkdocs_page_url = null;
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/php.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/js.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/bash.min.js"></script>
+      <script>hljs.highlightAll();</script> 
+<script async type="text/javascript" src="/_/static/javascript/readthedocs-addons.js"></script><meta name="readthedocs-project-slug" content="nextcloud-talk" /><meta name="readthedocs-version-slug" content="latest" /><meta name="readthedocs-resolver-filename" content="/bots/" /><meta name="readthedocs-http-status" content="200" /></head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href=".." class="icon icon-home"> Nextcloud Talk API documentation
+        </a><div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="..">Overview</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../changelog/">Changelogs</a>
+                </li>
+              </ul>
+              <p class="caption"><span class="caption-text">User documentation</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../user-requirements/">User system requirements</a>
+                  </li>
+                  <li class="toctree-l1"><a class="" href="https://docs.nextcloud.com/server/latest/user_manual/en/talk/index.html">User feature documentation ↗</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Administration documentation</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../system-requirements/">Server system requirements</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../quick-install/">Quick install</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../scalability/">Scalability</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../call-experience/">Call experience</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../sample-conversations/">Sample conversations</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../occ/">Occ commands</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../bot-list/">Bots</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../matterbridge/">Matterbridge integration</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../matrix/">Matrix integration</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Developer documentation</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" href="../developer-setup/">Developer setup</a>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" href="#">Bots and webhooks</a>
+    <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#signing-and-verifying-requests">Signing and Verifying Requests</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#receiving-chat-messages">Receiving chat messages</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#headers">Headers</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#content">Content</a>
+        <ul>
+    <li class="toctree-l4"><a class="reference internal" href="#sample-chat-message">Sample chat message</a>
+    </li>
+    <li class="toctree-l4"><a class="reference internal" href="#explanation">Explanation</a>
+    </li>
+        </ul>
+    </li>
+        </ul>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#receiving-reaction-added">Receiving reaction added</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#headers_1">Headers</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#content_1">Content</a>
+        <ul>
+    <li class="toctree-l4"><a class="reference internal" href="#sample-reaction-added-message">Sample reaction added message</a>
+    </li>
+    <li class="toctree-l4"><a class="reference internal" href="#explanation_1">Explanation</a>
+    </li>
+        </ul>
+    </li>
+        </ul>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#receiving-reaction-removed">Receiving reaction removed</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#headers_2">Headers</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#content_2">Content</a>
+        <ul>
+    <li class="toctree-l4"><a class="reference internal" href="#sample-reaction-removed-message">Sample reaction removed message</a>
+    </li>
+    <li class="toctree-l4"><a class="reference internal" href="#explanation_2">Explanation</a>
+    </li>
+        </ul>
+    </li>
+        </ul>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#bot-added-in-a-chat">Bot added in a chat</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#headers_3">Headers</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#content_3">Content</a>
+        <ul>
+    <li class="toctree-l4"><a class="reference internal" href="#sample-request">Sample request</a>
+    </li>
+    <li class="toctree-l4"><a class="reference internal" href="#explanation_3">Explanation</a>
+    </li>
+        </ul>
+    </li>
+        </ul>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#bot-removed-from-a-chat">Bot removed from a chat</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#headers_4">Headers</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#content_4">Content</a>
+        <ul>
+    <li class="toctree-l4"><a class="reference internal" href="#sample-request_1">Sample request</a>
+    </li>
+    <li class="toctree-l4"><a class="reference internal" href="#explanation_4">Explanation</a>
+    </li>
+        </ul>
+    </li>
+        </ul>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#sending-a-chat-message">Sending a chat message</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#sample-bash-script">Sample bash script:</a>
+    </li>
+        </ul>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#reacting-to-a-chat-message">Reacting to a chat message</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#delete-a-reaction">Delete a reaction</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#get-enabled-features">Get enabled features</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#nextcloud-apps-as-a-bot">Nextcloud apps as a bot</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#changelog">Changelog</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#nextcloud-271-talk-171-september-2023">Nextcloud 27.1 / Talk 17.1 - September 2023</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#nextcloud-31-talk-21-february-2025">Nextcloud 31 / Talk 21 - February 2025</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#nextcloud-33-talk-23-february-2026">Nextcloud 33 / Talk 23 - February 2026</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#nextcloud-35-talk-25">Nextcloud 35 / Talk 25</a>
+    </li>
+        </ul>
+    </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../constants/">Constants</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../capabilities/">Capabilities</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../events/">PHP events</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">API documentation</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../global/">Global API status and headers</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../conversation/">Conversations management</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../avatar/">Conversation avatars management</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../participant/">Participants management</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../call/">Call management</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../recording/">Call recording management</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../chat/">Chat management</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../reaction/">Reaction management</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../poll/">Poll management</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../breakout-rooms/">Breakout rooms management</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../bot-management/">Bots management</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../integration/">Integration by other apps</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../webinar/">Webinar management</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../settings/">Settings management</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../internal-signaling/">Internal Signaling API</a>
+                  </li>
+                  <li class="toctree-l1"><a class="" href="https://nextcloud-spreed-signaling.readthedocs.io/en/latest/">Standalone Signaling API↗</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../signaling-messages/">Signaling messages</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Configuring a TURN server</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../TURN/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../coturn/">coTURN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../eturnal/">eturnal</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Removed features</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../commands/">Commands</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="..">Nextcloud Talk API documentation</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href=".." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Developer documentation</li>
+      <li class="breadcrumb-item active">Bots and webhooks</li>
+    <li class="wy-breadcrumbs-aside">
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+                <h2 id="bots-and-webhooks">Bots and Webhooks<a class="headerlink" href="#bots-and-webhooks" title="Permanent link">#</a></h2>
+<p>Base endpoint is: <code>/ocs/v2.php/apps/spreed/api/v1</code>: (requires the <code>bots-v1</code> capability - available since Nextcloud 27.1)</p>
+<p>Webhook based bots are available with the Nextcloud 27.1 compatible Nextcloud Talk 17.1 release as a first version</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>For security reasons bots can only be added via the
+command line. <code>./occ  talk:bot:install --help</code> gives you
+a short overview of the required arguments, but they are
+also explained in the <a href="../occ/#talkbotinstall">OCC documentation</a>.</p>
+</div>
+<hr />
+<h3 id="signing-and-verifying-requests">Signing and Verifying Requests<a class="headerlink" href="#signing-and-verifying-requests" title="Permanent link">#</a></h3>
+<p>Messages are signed using the shared secret that is specified when installing a bot on the server.
+Create a HMAC with SHA256 over the <code>RANDOM</code> header and the request body using the shared secret.
+Only when the <code>SIGNATURE</code> matches the request should be accepted and handled.</p>
+<p><strong>Sample PHP code:</strong></p>
+<pre><code class="language-php">$digest = hash_hmac('sha256', $_SERVER['HTTP_X_NEXTCLOUD_TALK_RANDOM'] . file_get_contents('php://input'), $secret);
+
+if (!hash_equals($digest, strtolower($_SERVER['HTTP_X_NEXTCLOUD_TALK_SIGNATURE']))) {
+    exit;
+}
+</code></pre>
+<h3 id="receiving-chat-messages">Receiving chat messages<a class="headerlink" href="#receiving-chat-messages" title="Permanent link">#</a></h3>
+<p>Bot receives all the chat messages following the same signature/verification method.</p>
+<h4 id="headers">Headers<a class="headerlink" href="#headers" title="Permanent link">#</a></h4>
+<table>
+<thead>
+<tr>
+<th>Header</th>
+<th>Content type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_SIGNATURE</code></td>
+<td><code>[a-f0-9]{64}</code></td>
+<td>SHA265 signature of the body</td>
+</tr>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_RANDOM</code></td>
+<td><code>[A-Za-z0-9+\]{64}</code></td>
+<td>Random string used when signing the body</td>
+</tr>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_BACKEND</code></td>
+<td>URI</td>
+<td>Base URL of the Nextcloud server sending the message</td>
+</tr>
+</tbody>
+</table>
+<h4 id="content">Content<a class="headerlink" href="#content" title="Permanent link">#</a></h4>
+<p>The content format follows the <a href="https://www.w3.org/TR/activitystreams-vocabulary/">Activity Streams 2.0 Vocabulary</a>.</p>
+<h5 id="sample-chat-message">Sample chat message<a class="headerlink" href="#sample-chat-message" title="Permanent link">#</a></h5>
+<pre><code class="language-json">{
+    &quot;type&quot;: &quot;Create&quot;,
+    &quot;actor&quot;: {
+        &quot;type&quot;: &quot;Person&quot;,
+        &quot;id&quot;: &quot;users/ada-lovelace&quot;,
+        &quot;name&quot;: &quot;Ada Lovelace&quot;
+    },
+    &quot;object&quot;: {
+        &quot;type&quot;: &quot;Note&quot;,
+        &quot;id&quot;: &quot;1567&quot;,
+        &quot;name&quot;: &quot;message&quot;,
+        &quot;content&quot;: &quot;{\&quot;message\&quot;:\&quot;hi {mention-call1} !\&quot;,\&quot;parameters\&quot;:{\&quot;mention-call1\&quot;:{\&quot;type\&quot;:\&quot;call\&quot;,\&quot;id\&quot;:\&quot;n3xtc10ud\&quot;,\&quot;name\&quot;:\&quot;world\&quot;,\&quot;call-type\&quot;:\&quot;group\&quot;,\&quot;icon-url\&quot;:\&quot;https:\\/\\/nextcloud.local\\/ocs\\/v2.php\\/apps\\/spreed\\/api\\/v1\\/room\\/n3xtc10ud\\/avatar\&quot;}}}&quot;,
+        &quot;mediaType&quot;: &quot;text/markdown&quot;
+    },
+    &quot;target&quot;: {
+        &quot;type&quot;: &quot;Collection&quot;,
+        &quot;id&quot;: &quot;n3xtc10ud&quot;,
+        &quot;name&quot;: &quot;world&quot;
+    }
+}
+</code></pre>
+<h5 id="explanation">Explanation<a class="headerlink" href="#explanation" title="Permanent link">#</a></h5>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>actor.id</td>
+<td>One of the known <a href="../constants/#attendee-types">attendee types</a> followed by the <code>/</code> slash character and a unique identifier within the given type. For users it is the Nextcloud user ID, for guests and email invited guests a random hash value.</td>
+</tr>
+<tr>
+<td>actor.name</td>
+<td>The display name of the attendee sending the message.</td>
+</tr>
+<tr>
+<td>actor.talkParticipantType</td>
+<td><em>Optional:</em> 🆕 Added in Talk 21. If applicable the attendee's <a href="../constants/#participant-types">participant type</a> is provided. However this field can not be provided in some cases, e.g. bots.</td>
+</tr>
+<tr>
+<td>object.id</td>
+<td>The message ID of the given message on the origin server. It can be used to react or reply to the given message.</td>
+</tr>
+<tr>
+<td>object.name</td>
+<td>For normal written messages <code>message</code>, otherwise one of the known <a href="../chat/#system-messages">system message identifiers</a>. Due to a bug this was set to an empty string for messages with attachments until Nextcloud 33 with Talk 23.</td>
+</tr>
+<tr>
+<td>object.content</td>
+<td>A JSON encoded dictionary with a <code>message</code> and <code>parameters</code> key. The message can include placeholders and the <a href="https://github.com/nextcloud/server/blob/master/lib/public/RichObjectStrings/Definitions.php">Rich Object parameters</a> are rendered into it in the chat view.</td>
+</tr>
+<tr>
+<td>object.mediaType</td>
+<td><code>text/markdown</code> when the message should be interpreted as Markdown. Otherwise <code>text/plain</code>.</td>
+</tr>
+<tr>
+<td>object.inReplyTo</td>
+<td><em>Optional:</em> 🆕 Added in Talk 21. If applicable the parent message which was quoted in this message</td>
+</tr>
+<tr>
+<td>object.inReplyTo.actor</td>
+<td><em>Optional:</em> 🆕 Added in Talk 21. Same data as the <code>actor</code></td>
+</tr>
+<tr>
+<td>object.inReplyTo.object</td>
+<td><em>Optional:</em> 🆕 Added in Talk 21. Same data as the <code>object</code> (but never contains <code>inReplyTo</code>)</td>
+</tr>
+<tr>
+<td>target.id</td>
+<td>The token of the conversation in which the message was posted. It can be used to react or reply to the given message.</td>
+</tr>
+<tr>
+<td>target.name</td>
+<td>The name of the conversation in which the message was posted.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="receiving-reaction-added">Receiving reaction added<a class="headerlink" href="#receiving-reaction-added" title="Permanent link">#</a></h3>
+<p>🆕 Added in Talk 21. Bots with the <code>reaction</code> feature receive special hooks when a reaction was added to a chat message.</p>
+<h4 id="headers_1">Headers<a class="headerlink" href="#headers_1" title="Permanent link">#</a></h4>
+<table>
+<thead>
+<tr>
+<th>Header</th>
+<th>Content type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_SIGNATURE</code></td>
+<td><code>[a-f0-9]{64}</code></td>
+<td>SHA265 signature of the body</td>
+</tr>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_RANDOM</code></td>
+<td><code>[A-Za-z0-9+\]{64}</code></td>
+<td>Random string used when signing the body</td>
+</tr>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_BACKEND</code></td>
+<td>URI</td>
+<td>Base URL of the Nextcloud server sending the message</td>
+</tr>
+</tbody>
+</table>
+<h4 id="content_1">Content<a class="headerlink" href="#content_1" title="Permanent link">#</a></h4>
+<p>The content format follows the <a href="https://www.w3.org/TR/activitystreams-vocabulary/">Activity Streams 2.0 Vocabulary</a>.</p>
+<h5 id="sample-reaction-added-message">Sample reaction added message<a class="headerlink" href="#sample-reaction-added-message" title="Permanent link">#</a></h5>
+<pre><code class="language-json">{
+    &quot;type&quot;: &quot;Like&quot;,
+    &quot;actor&quot;: {
+        &quot;type&quot;: &quot;Person&quot;,
+        &quot;id&quot;: &quot;users/ada-lovelace&quot;,
+        &quot;name&quot;: &quot;Ada Lovelace&quot;
+    },
+    &quot;object&quot;: {
+        &quot;type&quot;: &quot;Note&quot;,
+        &quot;id&quot;: &quot;1567&quot;,
+        &quot;name&quot;: &quot;message&quot;,
+        &quot;content&quot;: &quot;{\&quot;message\&quot;:\&quot;hi {mention-call1} !\&quot;,\&quot;parameters\&quot;:{\&quot;mention-call1\&quot;:{\&quot;type\&quot;:\&quot;call\&quot;,\&quot;id\&quot;:\&quot;n3xtc10ud\&quot;,\&quot;name\&quot;:\&quot;world\&quot;,\&quot;call-type\&quot;:\&quot;group\&quot;,\&quot;icon-url\&quot;:\&quot;https:\\/\\/nextcloud.local\\/ocs\\/v2.php\\/apps\\/spreed\\/api\\/v1\\/room\\/n3xtc10ud\\/avatar\&quot;}}}&quot;,
+        &quot;mediaType&quot;: &quot;text/markdown&quot;
+    },
+    &quot;target&quot;: {
+        &quot;type&quot;: &quot;Collection&quot;,
+        &quot;id&quot;: &quot;n3xtc10ud&quot;,
+        &quot;name&quot;: &quot;world&quot;
+    },
+    &quot;content&quot;: &quot;\ud83d\ude06&quot;
+}
+</code></pre>
+<h5 id="explanation_1">Explanation<a class="headerlink" href="#explanation_1" title="Permanent link">#</a></h5>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>actor.id</td>
+<td>One of the known <a href="../constants/#attendee-types">attendee types</a> followed by the <code>/</code> slash character and a unique identifier within the given type. For users it is the Nextcloud user ID, for guests and email invited guests a random hash value.</td>
+</tr>
+<tr>
+<td>actor.name</td>
+<td>The display name of the attendee sending the message.</td>
+</tr>
+<tr>
+<td>actor.talkParticipantType</td>
+<td><em>Optional:</em> If applicable the attendee's <a href="../constants/#participant-types">participant type</a> is provided. However this field can not be provided in some cases, e.g. bots.</td>
+</tr>
+<tr>
+<td>object.id</td>
+<td>The message ID of the given message on the origin server. It can be used to react or reply to the given message.</td>
+</tr>
+<tr>
+<td>object.name</td>
+<td>For normal written messages <code>message</code>, otherwise one of the known <a href="../chat/#system-messages">system message identifiers</a>.</td>
+</tr>
+<tr>
+<td>object.content</td>
+<td>A JSON encoded dictionary with a <code>message</code> and <code>parameters</code> key. The message can include placeholders and the <a href="https://github.com/nextcloud/server/blob/master/lib/public/RichObjectStrings/Definitions.php">Rich Object parameters</a> are rendered into it in the chat view.</td>
+</tr>
+<tr>
+<td>object.mediaType</td>
+<td><code>text/markdown</code> when the message should be interpreted as Markdown. Otherwise <code>text/plain</code>.</td>
+</tr>
+<tr>
+<td>target.id</td>
+<td>The token of the conversation in which the message was posted. It can be used to react or reply to the given message.</td>
+</tr>
+<tr>
+<td>target.name</td>
+<td>The name of the conversation in which the message was posted.</td>
+</tr>
+<tr>
+<td>content</td>
+<td>The reaction emoji that was added</td>
+</tr>
+</tbody>
+</table>
+<h3 id="receiving-reaction-removed">Receiving reaction removed<a class="headerlink" href="#receiving-reaction-removed" title="Permanent link">#</a></h3>
+<p>🆕 Added in Talk 21. Bots with the <code>reaction</code> feature receive special hooks when a reaction was added to a chat message.</p>
+<h4 id="headers_2">Headers<a class="headerlink" href="#headers_2" title="Permanent link">#</a></h4>
+<table>
+<thead>
+<tr>
+<th>Header</th>
+<th>Content type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_SIGNATURE</code></td>
+<td><code>[a-f0-9]{64}</code></td>
+<td>SHA265 signature of the body</td>
+</tr>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_RANDOM</code></td>
+<td><code>[A-Za-z0-9+\]{64}</code></td>
+<td>Random string used when signing the body</td>
+</tr>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_BACKEND</code></td>
+<td>URI</td>
+<td>Base URL of the Nextcloud server sending the message</td>
+</tr>
+</tbody>
+</table>
+<h4 id="content_2">Content<a class="headerlink" href="#content_2" title="Permanent link">#</a></h4>
+<p>The content format follows the <a href="https://www.w3.org/TR/activitystreams-vocabulary/">Activity Streams 2.0 Vocabulary</a>.</p>
+<h5 id="sample-reaction-removed-message">Sample reaction removed message<a class="headerlink" href="#sample-reaction-removed-message" title="Permanent link">#</a></h5>
+<pre><code class="language-json">{
+    &quot;type&quot;: &quot;Undo&quot;,
+    &quot;actor&quot;: {
+        &quot;type&quot;: &quot;Person&quot;,
+        &quot;id&quot;: &quot;users/ada-lovelace&quot;,
+        &quot;name&quot;: &quot;Ada Lovelace&quot;
+    },
+    &quot;object&quot;: {
+        &quot;type&quot;: &quot;Like&quot;,
+        &quot;actor&quot;: {
+            &quot;type&quot;: &quot;Person&quot;,
+            &quot;id&quot;: &quot;users/ada-lovelace&quot;,
+            &quot;name&quot;: &quot;Ada Lovelace&quot;
+        },
+        &quot;object&quot;: {
+            &quot;type&quot;: &quot;Note&quot;,
+            &quot;id&quot;: &quot;1567&quot;,
+            &quot;name&quot;: &quot;message&quot;,
+            &quot;content&quot;: &quot;{\&quot;message\&quot;:\&quot;hi {mention-call1} !\&quot;,\&quot;parameters\&quot;:{\&quot;mention-call1\&quot;:{\&quot;type\&quot;:\&quot;call\&quot;,\&quot;id\&quot;:\&quot;n3xtc10ud\&quot;,\&quot;name\&quot;:\&quot;world\&quot;,\&quot;call-type\&quot;:\&quot;group\&quot;,\&quot;icon-url\&quot;:\&quot;https:\\/\\/nextcloud.local\\/ocs\\/v2.php\\/apps\\/spreed\\/api\\/v1\\/room\\/n3xtc10ud\\/avatar\&quot;}}}&quot;,
+            &quot;mediaType&quot;: &quot;text/markdown&quot;
+        },
+        &quot;target&quot;: {
+            &quot;type&quot;: &quot;Collection&quot;,
+            &quot;id&quot;: &quot;n3xtc10ud&quot;,
+            &quot;name&quot;: &quot;world&quot;
+        },
+        &quot;content&quot;: &quot;\ud83d\ude06&quot;
+    },
+    &quot;target&quot;: {
+        &quot;type&quot;: &quot;Collection&quot;,
+        &quot;id&quot;: &quot;n3xtc10ud&quot;,
+        &quot;name&quot;: &quot;world&quot;
+    }
+}
+</code></pre>
+<h5 id="explanation_2">Explanation<a class="headerlink" href="#explanation_2" title="Permanent link">#</a></h5>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>actor.id</td>
+<td>One of the known <a href="../constants/#attendee-types">attendee types</a> followed by the <code>/</code> slash character and a unique identifier within the given type. For users it is the Nextcloud user ID, for guests and email invited guests a random hash value.</td>
+</tr>
+<tr>
+<td>actor.name</td>
+<td>The display name of the attendee sending the message.</td>
+</tr>
+<tr>
+<td>actor.talkParticipantType</td>
+<td><em>Optional:</em> If applicable the attendee's <a href="../constants/#participant-types">participant type</a> is provided. However this field can not be provided in some cases, e.g. bots.</td>
+</tr>
+<tr>
+<td>object</td>
+<td>Full hook content when the reaction was added</td>
+</tr>
+<tr>
+<td>object.content</td>
+<td>The reaction emoji that was removed</td>
+</tr>
+<tr>
+<td>target.id</td>
+<td>The token of the conversation in which the message was posted. It can be used to react or reply to the given message.</td>
+</tr>
+<tr>
+<td>target.name</td>
+<td>The name of the conversation in which the message was posted.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="bot-added-in-a-chat">Bot added in a chat<a class="headerlink" href="#bot-added-in-a-chat" title="Permanent link">#</a></h3>
+<p>When the bot is added to a chat, the server sends a request to the bot, informing it of the event. The same signature/verification method is applied.</p>
+<h4 id="headers_3">Headers<a class="headerlink" href="#headers_3" title="Permanent link">#</a></h4>
+<table>
+<thead>
+<tr>
+<th>Header</th>
+<th>Content type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_SIGNATURE</code></td>
+<td><code>[a-f0-9]{64}</code></td>
+<td>SHA265 signature of the body</td>
+</tr>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_RANDOM</code></td>
+<td><code>[A-Za-z0-9+\]{64}</code></td>
+<td>Random string used when signing the body</td>
+</tr>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_BACKEND</code></td>
+<td>URI</td>
+<td>Base URL of the Nextcloud server sending the message</td>
+</tr>
+</tbody>
+</table>
+<h4 id="content_3">Content<a class="headerlink" href="#content_3" title="Permanent link">#</a></h4>
+<p>The content format follows the <a href="https://www.w3.org/TR/activitystreams-vocabulary/">Activity Streams 2.0 Vocabulary</a>.</p>
+<h5 id="sample-request">Sample request<a class="headerlink" href="#sample-request" title="Permanent link">#</a></h5>
+<pre><code class="language-json">{
+    &quot;type&quot;: &quot;Join&quot;,
+    &quot;actor&quot;: {
+        &quot;type&quot;: &quot;Application&quot;,
+        &quot;id&quot;: &quot;bots/bot-a78f46c5c203141b247554e180e1aa3553d282c6&quot;,
+        &quot;name&quot;: &quot;Bot123&quot;
+    },
+    &quot;object&quot;: {
+        &quot;type&quot;: &quot;Collection&quot;,
+        &quot;id&quot;: &quot;n3xtc10ud&quot;,
+        &quot;name&quot;: &quot;world&quot;
+    }
+}
+</code></pre>
+<h5 id="explanation_3">Explanation<a class="headerlink" href="#explanation_3" title="Permanent link">#</a></h5>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>actor.id</td>
+<td>Bot's <a href="../constants/#actor-types-of-chat-messages">actor type</a> followed by the <code>/</code> slash character and a bot's unique sha1 identifier with <code>bot-</code> prefix.</td>
+</tr>
+<tr>
+<td>actor.name</td>
+<td>The display name of the bot.</td>
+</tr>
+<tr>
+<td>object.id</td>
+<td>The token of the conversation in which the bot was added.</td>
+</tr>
+<tr>
+<td>object.name</td>
+<td>The name of the conversation in which the bot was added.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="bot-removed-from-a-chat">Bot removed from a chat<a class="headerlink" href="#bot-removed-from-a-chat" title="Permanent link">#</a></h3>
+<p>When the bot is removed from a chat, the server sends a request to the bot, informing it of the event. The same signature/verification method is applied.</p>
+<h4 id="headers_4">Headers<a class="headerlink" href="#headers_4" title="Permanent link">#</a></h4>
+<table>
+<thead>
+<tr>
+<th>Header</th>
+<th>Content type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_SIGNATURE</code></td>
+<td><code>[a-f0-9]{64}</code></td>
+<td>SHA265 signature of the body</td>
+</tr>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_RANDOM</code></td>
+<td><code>[A-Za-z0-9+\]{64}</code></td>
+<td>Random string used when signing the body</td>
+</tr>
+<tr>
+<td><code>HTTP_X_NEXTCLOUD_TALK_BACKEND</code></td>
+<td>URI</td>
+<td>Base URL of the Nextcloud server sending the message</td>
+</tr>
+</tbody>
+</table>
+<h4 id="content_4">Content<a class="headerlink" href="#content_4" title="Permanent link">#</a></h4>
+<p>The content format follows the <a href="https://www.w3.org/TR/activitystreams-vocabulary/">Activity Streams 2.0 Vocabulary</a>.</p>
+<h5 id="sample-request_1">Sample request<a class="headerlink" href="#sample-request_1" title="Permanent link">#</a></h5>
+<pre><code class="language-json">{
+    &quot;type&quot;: &quot;Leave&quot;,
+    &quot;actor&quot;: {
+        &quot;type&quot;: &quot;Application&quot;,
+        &quot;id&quot;: &quot;bots/bot-a78f46c5c203141b247554e180e1aa3553d282c6&quot;,
+        &quot;name&quot;: &quot;Bot123&quot;
+    },
+    &quot;object&quot;: {
+        &quot;type&quot;: &quot;Collection&quot;,
+        &quot;id&quot;: &quot;n3xtc10ud&quot;,
+        &quot;name&quot;: &quot;world&quot;
+    }
+}
+</code></pre>
+<h5 id="explanation_4">Explanation<a class="headerlink" href="#explanation_4" title="Permanent link">#</a></h5>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>actor.id</td>
+<td>Bot's <a href="../constants/#actor-types-of-chat-messages">actor type</a> followed by the <code>/</code> slash character and a bot's unique sha1 identifier with <code>bot-</code> prefix.</td>
+</tr>
+<tr>
+<td>actor.name</td>
+<td>The display name of the bot.</td>
+</tr>
+<tr>
+<td>object.id</td>
+<td>The token of the conversation from which the bot was removed.</td>
+</tr>
+<tr>
+<td>object.name</td>
+<td>The name of the conversation from which the bot was removed.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="sending-a-chat-message">Sending a chat message<a class="headerlink" href="#sending-a-chat-message" title="Permanent link">#</a></h3>
+<p>Bots can also send message. On the sending process the same signature/verification method is applied.</p>
+<ul>
+<li>Required capability: <code>bots-v1</code></li>
+<li>Method: <code>POST</code></li>
+<li>Endpoint: <code>/bot/{token}/message</code></li>
+<li>Header:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>X-Nextcloud-Talk-Bot-Random</code></td>
+<td>The random value used when signing the request</td>
+</tr>
+<tr>
+<td><code>X-Nextcloud-Talk-Bot-Signature</code></td>
+<td>The signature to validate the request comes from an enabled bot</td>
+</tr>
+<tr>
+<td><code>OCS-APIRequest</code></td>
+<td>Needs to be set to <code>true</code> to access the ocs/vX.php endpoint</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Data:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>message</code></td>
+<td>string</td>
+<td>The message the user wants to say</td>
+</tr>
+<tr>
+<td><code>replyTo</code></td>
+<td>int</td>
+<td>The message ID this message is a reply to (only allowed for messages from the same conversation and when the message type is not <code>system</code> or <code>command</code>)</td>
+</tr>
+<tr>
+<td><code>referenceId</code></td>
+<td>string</td>
+<td>A reference string to be able to identify the message again in a "get messages" request, should be a random sha256</td>
+</tr>
+<tr>
+<td><code>silent</code></td>
+<td>bool</td>
+<td>If sent silent the message will not create chat notifications even for users</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Response:<ul>
+<li>Status code:<ul>
+<li><code>201 Created</code> When the message was posted successfully</li>
+<li><code>400 Bad Request</code> When the provided replyTo parameter is invalid or the message is empty</li>
+<li><code>401 Unauthenticated</code> When the bot could not be verified for the conversation</li>
+<li><code>404 Not Found</code> When the conversation could not be found</li>
+<li><code>413 Payload Too Large</code> When the message was longer than the allowed limit of 32000 characters (or 1000 until Nextcloud 16.0.1, check the <code>spreed =&gt; config =&gt; chat =&gt; max-length</code> capability for the limit)</li>
+<li><code>429 Too Many Requests</code> When <code>401 Unauthenticated</code> was triggered too often</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<h5 id="sample-bash-script">Sample bash script:<a class="headerlink" href="#sample-bash-script" title="Permanent link">#</a></h5>
+<pre><code class="language-bash">#!/bin/bash
+
+NC_URL=&quot;https://nextcloud.example.tld/&quot; #  The URL of the Nextcloud instance (e.g., &quot;https://nextcloud.example.com&quot;)
+TOKEN=&quot;12345678&quot; # The token of the conversation
+SECRET=&quot;53CR3T&quot; # Shared secret that is specified when installing a bot
+MESSAGE=$1 # Pass the message as first argument
+
+# Generate a random header and signature
+RANDOM_HEADER=$(openssl rand -hex 32)
+MESSAGE_TO_SIGN=&quot;${RANDOM_HEADER}${MESSAGE}&quot;
+SIGNATURE=$(echo -n &quot;${MESSAGE_TO_SIGN}&quot; | openssl dgst -sha256 -hmac &quot;${SECRET}&quot; | cut -d' ' -f2)
+
+# Send the message
+curl -X POST &quot;${NC_URL}/ocs/v2.php/apps/spreed/api/v1/bot/${TOKEN}/message&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -H &quot;Accept: application/json&quot; \
+  -H &quot;OCS-APIRequest: true&quot; \
+  -H &quot;X-Nextcloud-Talk-Bot-Random: ${RANDOM_HEADER}&quot; \
+  -H &quot;X-Nextcloud-Talk-Bot-Signature: ${SIGNATURE}&quot; \
+  -d '{&quot;message&quot;:&quot;'&quot;${MESSAGE}&quot;'&quot;}'
+</code></pre>
+<h3 id="reacting-to-a-chat-message">Reacting to a chat message<a class="headerlink" href="#reacting-to-a-chat-message" title="Permanent link">#</a></h3>
+<p>Bots can also react to a message. The same signature/verification method is applied.</p>
+<ul>
+<li>Required capability: <code>bots-v1</code></li>
+<li>Method: <code>POST</code></li>
+<li>Endpoint: <code>/bot/{token}/reaction/{messageId}</code></li>
+<li>Header:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>X-Nextcloud-Talk-Bot-Random</code></td>
+<td>The random value used when signing the request</td>
+</tr>
+<tr>
+<td><code>X-Nextcloud-Talk-Bot-Signature</code></td>
+<td>The signature to validate the request comes from an enabled bot</td>
+</tr>
+<tr>
+<td><code>OCS-APIRequest</code></td>
+<td>Needs to be set to <code>true</code> to access the ocs/vX.php endpoint</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Data:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reaction</code></td>
+<td>string</td>
+<td>A single emoji</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Response:<ul>
+<li>Status code:<ul>
+<li><code>201 Created</code> When the reaction was created successfully</li>
+<li><code>400 Bad Request</code> When the provided emoji was invalid</li>
+<li><code>401 Unauthenticated</code> When the bot could not be verified for the conversation</li>
+<li><code>404 Not Found</code> When the conversation or message could not be found</li>
+<li><code>429 Too Many Requests</code> When <code>401 Unauthenticated</code> was triggered too often</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<h3 id="delete-a-reaction">Delete a reaction<a class="headerlink" href="#delete-a-reaction" title="Permanent link">#</a></h3>
+<p>Bots can also remove their previous reaction from a message. The same signature/verification method is applied.</p>
+<ul>
+<li>Required capability: <code>bots-v1</code></li>
+<li>Method: <code>DELETE</code></li>
+<li>Endpoint: <code>/bot/{token}/reaction/{messageId}</code></li>
+<li>Header:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>X-Nextcloud-Talk-Bot-Random</code></td>
+<td>The random value used when signing the request</td>
+</tr>
+<tr>
+<td><code>X-Nextcloud-Talk-Bot-Signature</code></td>
+<td>The signature to validate the request comes from an enabled bot</td>
+</tr>
+<tr>
+<td><code>OCS-APIRequest</code></td>
+<td>Needs to be set to <code>true</code> to access the ocs/vX.php endpoint</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Data:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reaction</code></td>
+<td>string</td>
+<td>A single emoji</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Response:<ul>
+<li>Status code:<ul>
+<li><code>200 OK</code> When the reaction was deleted successfully</li>
+<li><code>400 Bad Request</code> When the provided emoji was invalid</li>
+<li><code>401 Unauthenticated</code> When the bot could not be verified for the conversation</li>
+<li><code>404 Not Found</code> When the conversation or message could not be found</li>
+<li><code>429 Too Many Requests</code> When <code>401 Unauthenticated</code> was triggered too often</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<h3 id="get-enabled-features">Get enabled features<a class="headerlink" href="#get-enabled-features" title="Permanent link">#</a></h3>
+<p>🆕 Added in Talk 25.</p>
+<p>Bots can check which <a href="../constants/#bot-features">features</a> an administrator enabled for them, without requiring administrator credentials. The same signature/verification method is applied. The conversation token is sent in the request body and the signature is computed over the random seed and that token (<code>hash_hmac('sha256', $random . $token, $secret)</code>); the token identifies the conversation to look the bot up in. Keeping the token in the signed body binds the request to the conversation, so the signature headers on their own cannot be replayed.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>A bot that is set up in a conversation can authenticate against this endpoint even when all of its features were disabled (<code>features</code> = <code>0</code>), as the feature flags only control which actions and invocations are enabled. To fully cut off a bot, change its state to disabled or remove it from the conversation.</p>
+</div>
+<ul>
+<li>Required capability: <code>bot-features-api</code></li>
+<li>Method: <code>POST</code></li>
+<li>Endpoint: <code>/bot/ask-features</code></li>
+<li>Header:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>X-Nextcloud-Talk-Bot-Random</code></td>
+<td>The random value used when signing the request</td>
+</tr>
+<tr>
+<td><code>X-Nextcloud-Talk-Bot-Signature</code></td>
+<td>The signature to validate the request comes from an enabled bot</td>
+</tr>
+<tr>
+<td><code>OCS-APIRequest</code></td>
+<td>Needs to be set to <code>true</code> to access the ocs/vX.php endpoint</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Data:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>token</code></td>
+<td>string</td>
+<td>Token of the conversation the bot is set up in</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>
+<p>Response:</p>
+<ul>
+<li>
+<p>Status code:</p>
+<ul>
+<li><code>200 OK</code> When the features were returned successfully</li>
+<li><code>400 Bad Request</code> When the signature headers were missing or malformed</li>
+<li><code>401 Unauthenticated</code> When the bot could not be verified for the conversation</li>
+<li><code>429 Too Many Requests</code> When <code>401 Unauthenticated</code> was triggered too often</li>
+</ul>
+</li>
+<li>
+<p>Data:</p>
+</li>
+</ul>
+</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>features</code></td>
+<td>int</td>
+<td>Feature flags enabled for the bot, see <a href="../constants/#bot-features">Bot features</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="nextcloud-apps-as-a-bot">Nextcloud apps as a bot<a class="headerlink" href="#nextcloud-apps-as-a-bot" title="Permanent link">#</a></h3>
+<p>🆕 Added in Talk 21.</p>
+<p>Instead of being webhook based, bots can also listen to the <a href="../events/#bot-invoke"><code>OCA\Talk\Events\BotInvokeEvent</code> PHP events</a> and get invoked with the same content.
+The event allows to <code>addAnswer()</code> and <code>addReaction()</code> which will then be posted and reacted as the bot.
+The advantage is that a web request can be saved, reducing the load on the system.</p>
+<p>When installing the bot specify <code>nextcloudapp://$APPID</code> as the bot URL, together with the <code>4</code> as a <a href="../constants/#bot-features">Bot feature flag</a>.</p>
+<h3 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">#</a></h3>
+<h4 id="nextcloud-271-talk-171-september-2023">Nextcloud 27.1 / Talk 17.1 - September 2023<a class="headerlink" href="#nextcloud-271-talk-171-september-2023" title="Permanent link">#</a></h4>
+<ul>
+<li>Initial version</li>
+</ul>
+<h4 id="nextcloud-31-talk-21-february-2025">Nextcloud 31 / Talk 21 - February 2025<a class="headerlink" href="#nextcloud-31-talk-21-february-2025" title="Permanent link">#</a></h4>
+<ul>
+<li>Added direct support for Nextcloud apps as bots. A new feature flag <code>events</code> which indicates that a bot will utilize the <code>OCA\Talk\Events\BotInvokeEvent</code> event listed in <a href="../events/#bot-invoke">PHP events</a> rather than being invoked via a webhook.</li>
+<li>Added new feature flag <code>reaction</code> which allows to get invoked for added and removed reactions</li>
+<li>In hooks that are replies the new optional field <code>object.inReplyTo</code> contains the actor and content of the parent chat message </li>
+</ul>
+<h4 id="nextcloud-33-talk-23-february-2026">Nextcloud 33 / Talk 23 - February 2026<a class="headerlink" href="#nextcloud-33-talk-23-february-2026" title="Permanent link">#</a></h4>
+<ul>
+<li>Due to a bug the <code>object.name</code> was set to an empty string for messages with attachments. This was fixed to be <code>'message'</code> as for normal messages without any attachments.</li>
+</ul>
+<h4 id="nextcloud-35-talk-25">Nextcloud 35 / Talk 25<a class="headerlink" href="#nextcloud-35-talk-25" title="Permanent link">#</a></h4>
+<ul>
+<li>Added <code>POST /ocs/v2.php/apps/spreed/bot/ask-features</code> endpoint which allows bots to fetch their own enabled features using their shared secret (required capability: <code>bot-features-api</code>)</li>
+</ul>
+              
+            </div>
+          </div><footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../developer-setup/" class="btn btn-neutral float-left" title="Developer setup"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../constants/" class="btn btn-neutral float-right" title="Constants">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+          
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  
+    <script src="../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "..";</script>
+    <script src="../js/theme_extra.js"></script>
+    <script src="../js/theme.js"></script>
+      <script src="../search/main.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

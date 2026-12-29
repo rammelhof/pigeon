@@ -17,6 +17,7 @@ import json
 import os
 import re
 import time
+from xml.sax.saxutils import escape as xml_escape
 
 from . import net
 
@@ -74,7 +75,9 @@ def dav_file_url(creds, file_id):
     """WebDAV SEARCH (basicsearch on oc:fileid) -> absolute download URL.
     Single request, no temp share, no folder iteration."""
     user, pw = creds
-    uid = str(user).split("@", 1)[0]
+    # the !pw username comes from chat — escape it into the XML query
+    # (TODO item 11: a crafted name must not alter the searchrequest)
+    uid = xml_escape(str(user).split("@", 1)[0])
     file_id = int(file_id)
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'

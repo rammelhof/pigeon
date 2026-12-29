@@ -189,16 +189,39 @@ def _file_download(rel, creds):
     resolved, entry = _resolve(rel, creds)
     if entry is None or entry["type"] != "file":
         return jsonify({"error": f"not found: {rel}"}), 404
-    with net.request("GET", NEXTCLOUD_URL + dav_path(resolved),
-                      auth=creds, stream=True, timeout=(10, 600)) as r:
+    cap = int(MAX_FILE_SIZE_MB * 1024 * 1024)
+    r = net.request("GET", NEXTCLOUD_URL + dav_path(resolved),
+                    auth=creds, stream=True, timeout=(10, 600))
+    try:
         if r.status_code >= 400:
             return jsonify({"error": f"download: HTTP {r.status_code}"}), 502
-        data = r.raw.read(MAX_FILE_SIZE_MB * 1024 * 1024 + 1)
-    if len(data) > MAX_FILE_SIZE_MB * 1024 * 1024:
-        return jsonify({"error": "file too large"}), 413
-    return Response(data, mimetype=r.headers.get("Content-Type"),
-                    headers={"Content-Disposition":
-                             f'attachment; filename="{entry["name"]}"'})
+        # cheap pre-check: the server usually declares the size — reject
+        # before anything is buffered; a lying/missing Content-Length is
+        # caught by the streaming cap below (connection aborts, client
+        # retries see 502 — acceptable for an oversized file)
+        declared = r.headers.get("Content-Length", "")
+        if declared.isdigit() and int(declared) > cap:
+            return jsonify({"error": "file too large"}), 413
+
+        def chunks():
+            total = 0
+            try:
+                for part in r.iter_content(1 << 16):
+                    total += len(part)
+                    if total > cap:
+                        raise RuntimeError(
+                            f"file exceeds {MAX_FILE_SIZE_MB:.0f} MB cap")
+                    yield part
+            finally:
+                r.close()
+
+        return Response(chunks(),
+                        mimetype=r.headers.get("Content-Type"),
+                        headers={"Content-Disposition":
+                                 f'attachment; filename="{entry["name"]}"'})
+    except Exception:
+        r.close()
+        raise
 
 
 @bp.put("/nc/<bot>/<room>/files")

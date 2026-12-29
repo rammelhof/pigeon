@@ -16,6 +16,13 @@ are skipped.
 When an entry is due, pigeon sends its prompt to the room as a normal
 message (same pipeline as a chat message, same pi session).
 next_run is maintained by pigeon and persisted into the file.
+
+Lost-update note (TODO item 10, decided 2026-12): pi manages this file
+via the scheduler skill while pigeon rewrites it whenever an entry fires.
+Writes are atomic (tmp+rename), so the file is never corrupt — but a pi
+edit landing between pigeon's read and write of one tick is lost. Accepted
+(KISS): schedules are low-churn, and every !schedule command re-reads the
+file; a proper fix would need locking pi does not participate in.
 """
 
 import json
@@ -26,6 +33,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from .config import BOTS_DIR, SCHEDULER_INTERVAL, log
+from .fsutil import replace_atomic
 from .room import room_dir, room_token
 from .tasks import enqueue
 
@@ -295,7 +303,7 @@ def _save_schedules(cwd, data):
     tmp = path + ".tmp"
     with open(tmp, "w") as f:
         json.dump(data, f, indent=2)
-    os.replace(tmp, path)
+    replace_atomic(tmp, path)
 
 
 def _fmt_entry(e):
@@ -469,7 +477,7 @@ def tick():
             tmp = path + ".tmp"
             with open(tmp, "w") as f:
                 json.dump(data, f, indent=2)
-            os.replace(tmp, path)
+            replace_atomic(tmp, path)
             for entry in fire:
                 token = room_token(cwd)
                 if not token:

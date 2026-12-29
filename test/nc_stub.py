@@ -178,8 +178,13 @@ class H(BaseHTTPRequestHandler):
     # bot API posts recorded with their silent flag: (room_token, silent)
     bot_silent = []
     # when non-empty, bot API messages containing this substring fail
-    # with 500 (to test that an ack failure does not break the run)
+    # with 500 (to test that an ack failure does not break the run);
+    # post_fail_limit caps how many of them fail (0 = unlimited) — with a
+    # limit > 0 the app's retry session (pigeon/net.py) must recover and
+    # the message must still arrive (TODO item 9)
     post_fail = ""
+    post_fail_limit = 0
+    post_fail_hits = 0
 
     def _json(self, obj, code=200):
         # 204/304 must not carry a body — and with keep-alive framing a
@@ -637,9 +642,12 @@ class H(BaseHTTPRequestHandler):
                     self._json({"error": "unauthenticated"}, code=401)
                     return
             if H.post_fail and H.post_fail in (message or ""):
-                print("STUB bot-api  forced 500 (post_fail)", flush=True)
-                self._json({"error": "unavailable"}, code=500)
-                return
+                if H.post_fail_limit == 0 \
+                        or H.post_fail_hits < H.post_fail_limit:
+                    H.post_fail_hits += 1
+                    print("STUB bot-api  forced 500 (post_fail)", flush=True)
+                    self._json({"error": "unavailable"}, code=500)
+                    return
             print("STUB bot-api  sig-ok msg=" + json.dumps(body)[:60],
                   flush=True)
             H.received.append((self.path.split("/bot/")[1].split("/")[0],

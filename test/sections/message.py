@@ -1,8 +1,10 @@
-"""Sections 4 + 4a + 4a2: a signed message becomes a done task, and pi runs
-in the room workspace under a bubblewrap sandbox (no fallback to
-unsandboxed if the sandbox cannot start)."""
+"""Sections 4 + 4a + 4a2 + 4b: a signed message becomes a done task,
+pi runs in the room workspace under a bubblewrap sandbox (no fallback to
+unsandboxed if the sandbox cannot start), and transient bot-API failures
+are retried until the message lands (pigeon/net.py)."""
 import os
 
+import nc_stub
 from harness import (BOTS_TEST, FakePopen, PI_CFG, check, new_payload,
                      signed_webhook, wait_room_done)
 
@@ -63,3 +65,23 @@ def run():
     _bwrap_tail = [c for c in _attempts if c.startswith("bwrap")][-2:]
     check("every attempt used bwrap (pi never ran unsandboxed)",
           len(_bwrap_tail) == 2, str(_attempts[-4:]))
+
+    # 4b. transient bot-API failures are retried (TODO item 9): the stub
+    #     500s the first two posts containing the needle, the third one
+    #     succeeds — the answer must still reach the room. Its own room:
+    #     later sections count the assibot room's tasks, so this test must
+    #     not add to it.
+    nc_stub.H.post_fail = "hello from fake pi"  # the fake pi's answer
+    nc_stub.H.post_fail_limit = 2
+    nc_stub.H.post_fail_hits = 0
+    s, body = signed_webhook("bot1", new_payload(
+        "retry me", room_token="rtry0001", room_name="Retry Room"))
+    t = wait_room_done("bot1/rooms/retry-room", timeout=25)
+    nc_stub.H.post_fail = ""
+    nc_stub.H.post_fail_limit = 0
+    _answers = [m for room, m in nc_stub.H.received
+                if room == "rtry0001" and m == "hello from fake pi"]
+    check("transient post failures are retried (answer arrives)",
+          bool(t) and t["status"] == "done"
+          and nc_stub.H.post_fail_hits == 2 and _answers,
+          f"task={t} hits={nc_stub.H.post_fail_hits} answers={_answers}")

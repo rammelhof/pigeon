@@ -312,7 +312,9 @@ def caldav_create(creds, calid, spec):
     if spec.get("description"):
         ics.append("DESCRIPTION:" + ics_escape(spec["description"]))
     for a in (spec.get("attendees") or []):
-        ics.append(f"ATTENDEE;CN={a}:mailto:{a}")
+        # CN is a parameter value: escape it like a text value (commas and
+        # semicolons in it would otherwise split the ICS line)
+        ics.append(f"ATTENDEE;CN={ics_escape(a)}:mailto:{a}")
     for al in (spec.get("alarms") or []):
         ics += _alarm_lines(al)
     ics += ["END:VEVENT", "END:VCALENDAR"]
@@ -360,7 +362,7 @@ def _build_event_lines(e):
     if e.get("organizer"):
         out.append("ORGANIZER:mailto:" + e["organizer"])
     for a in e.get("attendees") or []:
-        out.append(("ATTENDEE;CN=%s:mailto:%s" % (a.get("cn", ""),
+        out.append(("ATTENDEE;CN=%s:mailto:%s" % (ics_escape(a.get("cn", "")),
                                                   a["email"]))
                    if a.get("cn")
                    else "ATTENDEE:mailto:" + a["email"])

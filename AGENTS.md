@@ -26,6 +26,7 @@ state in per-room folders under `$BOTS_DIR`. See `README.md` for user docs.
 | `pigeon/scheduler.py` | `workspace/schedules.json` engine + `!schedule` command |
 | `pigeon/skills.py` | Bundled skill syncing into the pi config dir |
 | `pigeon/github.py` | GitHub token (.pigeon.json) + secret redaction for posts/logs |
+| `pigeon/fsutil.py` | `replace_atomic`: os.replace with Windows WinError-5 retries |
 | `pigeon/stt.py` | Voice message transcription (external STT endpoint) |
 | `pigeon/nc_proxy.py` | `/nc` proxy: bot credentials -> Talk/WebDAV/CalDAV |
 | `pigeon/web.py` | Flask app, webhook parse/dispatch, all room commands |

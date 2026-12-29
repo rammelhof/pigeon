@@ -16,6 +16,7 @@ import json
 import os
 
 from .config import log
+from .fsutil import replace_atomic
 from .stt import PIGEON_JSON
 
 MASK = "\u2026"  # …
@@ -31,9 +32,18 @@ def _read():
 
 def _write(data):
     os.makedirs(os.path.dirname(PIGEON_JSON), exist_ok=True)
-    with open(PIGEON_JSON, "w") as fh:
+    # atomic + owner-only: this file holds the GitHub token and the STT
+    # api key — a crash mid-write must not leave a half-written secret,
+    # and the file must never be world-readable
+    tmp = PIGEON_JSON + ".tmp"
+    with open(tmp, "w") as fh:
         json.dump(data, fh, indent=2)
         fh.write("\n")
+    try:
+        os.chmod(tmp, 0o600)
+    except OSError:  # Windows: chmod only toggles the read-only bit
+        pass
+    replace_atomic(tmp, PIGEON_JSON)
 
 
 def github_token():

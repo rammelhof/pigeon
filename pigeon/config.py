@@ -4,7 +4,7 @@ import logging
 import os
 
 # build/version info (PIGEON_COMMIT is set by the Dockerfile build arg)
-VERSION = "1.0.32"
+VERSION = "1.0.33"
 COMMIT = os.environ.get("PIGEON_COMMIT", "unknown")
 
 NEXTCLOUD_URL = os.environ.get("NEXTCLOUD_URL", "").rstrip("/")
@@ -27,6 +27,9 @@ HEARTBEAT_INTERVAL = float(os.environ.get("HEARTBEAT_INTERVAL", "30"))
 STATE_SCAN_EVERY = int(os.environ.get("STATE_SCAN_EVERY", "10"))
 # how often the scheduler checks schedules.json files (seconds)
 SCHEDULER_INTERVAL = float(os.environ.get("SCHEDULER_INTERVAL", "30"))
+# finished tasks stay in the registry (and /health) this many hours, then
+# are pruned (the registry would otherwise grow forever)
+TASK_HISTORY_HOURS = float(os.environ.get("TASK_HISTORY_HOURS", "24"))
 MAX_RETRIES = int(os.environ.get("MAX_RETRIES", "1"))
 # Incoming-message batching: after a chat message, the room worker waits up
 # to this many seconds for more messages from the same room and sends the

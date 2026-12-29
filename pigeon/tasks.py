@@ -14,15 +14,16 @@ import threading
 import time
 
 from .config import (BOTS_DIR, HEARTBEAT_INTERVAL, MAX_RETRIES,
-                     MESSAGE_BATCH_WINDOW, PI_TIMEOUT,
-                     STATE_SCAN_EVERY, log)
+                     MESSAGE_BATCH_WINDOW, PI_TIMEOUT, STATE_SCAN_EVERY,
+                     TASK_HISTORY_HOURS, log)
 from .talk import post_message
 from .pi import run_pi_once
 from .room import (clear_running, mark_running, room_mode, save_thinking,
                    state_read, state_update)
 
 _lock = threading.Lock()
-_tasks = {}          # task id -> task dict
+_tasks = {}          # task id -> task dict (finished ones are pruned
+                     # after TASK_HISTORY_HOURS — see _prune_finished)
 _room_queues = {}    # "<bot>/<room>" -> queue.Queue
 _room_workers = {}   # "<bot>/<room>" -> threading.Thread
 _stats = {"started_at": time.time(), "completed": 0, "failed": 0,
@@ -70,6 +71,23 @@ def id_counter():
     with _lock:
         _task_counter += 1
         return _task_counter
+
+
+# argv safety (TODO item 12): Linux caps a single argument at
+# MAX_ARG_STRLEN (32 pages = 128 KiB) — a batched burst of chat messages
+# could exceed it and fail with E2BIG. Cap the joined prompt in bytes;
+# the prompt stays on argv on purpose (pi also accepts piped stdin, but
+# switching transport is a behaviour change — decided 2026-12: keep argv).
+MAX_PROMPT_BYTES = 100_000
+
+
+def _cap_prompt(text):
+    """Truncate text to MAX_PROMPT_BYTES of UTF-8 (not characters)."""
+    b = (text or "").encode("utf-8")
+    if len(b) <= MAX_PROMPT_BYTES:
+        return text
+    return b[:MAX_PROMPT_BYTES].decode("utf-8", "ignore") \
+        + "\n[prompt truncated to fit the process argument limit]"
 
 
 def enqueue(key, bot, job):
@@ -121,6 +139,12 @@ def run_job(key, bot, job):
         "_last_active": time.time(),
         "proc": None,
         "error": None,
+        # task["stopped"] (set by !stop from a webhook thread) and
+        # task["_stuck"] (set by the heartbeat) are plain bools written
+        # across threads — CPython's GIL makes single bool writes atomic,
+        # which is all the check-then-act below needs
+        "stopped": False,
+        "_stuck": False,
         "_thinking": [],
         "_last_message_end": {},
     }
@@ -144,6 +168,15 @@ def run_job(key, bot, job):
             if task.get("stopped"):
                 task["status"] = "stopped"
                 break  # !stop: end quietly (no post, no retry)
+            if task.get("_stuck"):
+                # the heartbeat flagged this run (no process, silent past
+                # PI_TIMEOUT) — end it as a failure; only the worker ever
+                # mutates the status (single writer)
+                task["status"] = "failed"
+                task["error"] = task["error"] or "stuck after pi run"
+                log.warning("task %s flagged stuck by the heartbeat",
+                            task["id"])
+                break
             task["status"] = "running"  # also resets "retrying" after a
             # failed attempt, so !status and the heartbeat see the truth
             try:
@@ -232,9 +265,9 @@ def _room_worker(key, bot, q):
         else:
             job = dict(batch[0])
             job["job_ids"] = [e["job_id"] for e in batch]
-            job["message"] = "\n".join(
+            job["message"] = _cap_prompt("\n".join(
                 f"[{e.get('sender', 'user')}] {e.get('message', '')}"
-                for e in batch)
+                for e in batch))
             log.info("%s: %d messages within %.0fs window — one pi run",
                      key, len(batch), MESSAGE_BATCH_WINDOW)
         # only the LAST message of the burst gets the ack — one silent
@@ -346,40 +379,61 @@ def _timeout_action(task, now):
     return "none"
 
 
+def _prune_finished(now):
+    """Drop finished tasks older than TASK_HISTORY_HOURS from the registry
+    — it would otherwise grow forever (one dict per message, incl. the
+    message text and thinking buffers). !status only shows running tasks,
+    so pruning finished ones is invisible except for /health's history."""
+    if TASK_HISTORY_HOURS <= 0:
+        return
+    cutoff = now - TASK_HISTORY_HOURS * 3600
+    with _lock:
+        for tid in [tid for tid, t in _tasks.items()
+                    if t["status"] in ("done", "failed", "stopped")
+                    and t["created_at"] < cutoff]:
+            _tasks.pop(tid, None)
+
+
 def heartbeat_loop():
     """Check all started tasks:
     * running task + live process past PI_TIMEOUT  -> kill process; the
       worker thread then unblocks and reruns in the same room session or fails.
-    * running task + no process stuck past timeout -> mark failed
-      (e.g. hang while posting results).
+    * running task + no process stuck past timeout -> flag it (the worker
+      ends the run as failed — only the worker mutates task status).
     Every STATE_SCAN_EVERYth tick also scans the state files and re-queues
     jobs that are on disk but no longer tracked in memory (crash recovery).
-    Retries are counted by the worker only, so MAX_RETRIES semantics stay
-    consistent."""
+    Finished tasks older than TASK_HISTORY_HOURS are pruned. Retries are
+    counted by the worker only, so MAX_RETRIES semantics stay consistent."""
     global _heartbeat_ticks
     while True:
         now = time.time()
-        with _lock:
-            for task in _tasks.values():
-                # retrying is only the short sleep between attempts;
-                # both states are supervised (PI_TIMEOUT applies to the
-                # current pi process in either)
-                if task["status"] not in ("running", "retrying"):
-                    continue
-                action = _timeout_action(task, now)
-                if action == "kill":
-                    proc = task["proc"]
-                    if proc is not None:
-                        log.warning(
-                            "task %s exceeded PI_TIMEOUT (%.0fs), killing",
-                            task["id"], PI_TIMEOUT)
-                        try:
-                            proc.kill()
-                        except Exception:
-                            pass
-                elif action == "fail":
-                    task["status"] = "failed"
-                    task["error"] = task["error"] or "stuck after pi run"
+        try:
+            with _lock:
+                for task in _tasks.values():
+                    # retrying is only the short sleep between attempts;
+                    # both states are supervised (PI_TIMEOUT applies to the
+                    # current pi process in either)
+                    if task["status"] not in ("running", "retrying"):
+                        continue
+                    action = _timeout_action(task, now)
+                    if action == "kill":
+                        proc = task["proc"]
+                        if proc is not None:
+                            log.warning(
+                                "task %s exceeded PI_TIMEOUT (%.0fs), killing",
+                                task["id"], PI_TIMEOUT)
+                            try:
+                                proc.kill()
+                            except Exception:
+                                pass
+                    elif action == "fail":
+                        task["_stuck"] = True
+            _prune_finished(now)
+        except Exception as e:
+            # a dead heartbeat thread would silently disable PI_TIMEOUT
+            # enforcement, stuck-task detection and crash recovery — never
+            # let the loop die
+            log.warning("heartbeat tick failed: %s", e)
         _heartbeat["last_run"] = now
         _heartbeat_ticks += 1
         if _heartbeat_ticks % STATE_SCAN_EVERY == 0:

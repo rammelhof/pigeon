@@ -8,6 +8,7 @@ All calls authenticate with the room's app password
 
 import re
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import unquote
 from xml.sax.saxutils import unescape
 
@@ -276,13 +277,26 @@ def carddav_list(creds, abid, query=None):
                 r"<d:getlastmodified>([^<]*)</d:getlastmodified>", blk)
             found.append((uri, gm.group(1) if gm else None))
         out = []
-        for uri, modified in found[:25]:
-            fn = ""
-            r2 = net.request("GET", base + "/" + uri + ".vcf", auth=creds,
-                              timeout=30)
-            if r2.status_code == 200:
-                fn = _vcf_view(_vcf_parse(r2.text)).get("fn") or ""
-            out.append({"uri": uri, "fn": fn, "modified": modified})
+        # Nextcloud does not expose d:displayname in SEARCH listings, so
+        # the names come from the cards themselves — fetch them in parallel
+        # (25 sequential GETs would be 25 round-trips to a real server)
+        top = found[:25]
+
+        def fetch_fn(uri):
+            try:
+                r2 = net.request("GET", base + "/" + uri + ".vcf",
+                                 auth=creds, timeout=30)
+                if r2.status_code == 200:
+                    return _vcf_view(_vcf_parse(r2.text)).get("fn") or ""
+            except Exception:
+                pass
+            return ""
+
+        if top:
+            with ThreadPoolExecutor(max_workers=min(8, len(top))) as ex:
+                fns = list(ex.map(fetch_fn, [u for u, _ in top]))
+            out = [{"uri": u, "fn": fn, "modified": m}
+                   for (u, m), fn in zip(top, fns)]
         if len(found) > 25:
             out.append({"uri": "",
                         "fn": f"… {len(found) - 25} more matches — "

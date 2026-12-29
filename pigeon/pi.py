@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import threading
 import time
 
 from .config import (BOTS_DIR, PI_BIN, PI_CONFIG_DIR, SANDBOX, log)
@@ -192,6 +193,20 @@ def run_pi_once(task):
     proc = subprocess.Popen(cmd, cwd=task["workspace"], env=pi_env(),
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, start_new_session=True)
+    # drain stderr in a thread: if pi writes more than the OS pipe buffer
+    # (~64 KB) to stderr it blocks on the full pipe, stdout never EOFs and
+    # the run hangs until the heartbeat kills it — a classic deadlock
+    stderr_chunks = []
+
+    def _drain_stderr():
+        try:
+            stderr_chunks.append(proc.stderr.read())
+        except Exception:
+            pass
+
+    stderr_t = threading.Thread(target=_drain_stderr, daemon=True,
+                                name=f"pi-stderr-{task['id']}")
+    stderr_t.start()
     task["proc"] = proc
     task["started_at"] = time.time()
     task["_last_active"] = time.time()
@@ -248,7 +263,8 @@ def run_pi_once(task):
                         # the stream, it does not add another copy of them
                         note_thinking_replacing(block.get("thinking"))
     proc.wait()
-    stderr = (proc.stderr.read() or "").strip()
+    stderr_t.join(timeout=5)  # the drain thread sees EOF once pi exits
+    stderr = "".join(stderr_chunks).strip()
     if proc.returncode != 0:
         raise RuntimeError(f"pi exited with {proc.returncode}: {stderr[:500]}")
     task["proc"] = None
